@@ -9,6 +9,7 @@ import type { LiveServerMessage, LiveState } from "../../shared/live";
 import { allocate, formatMoney, parseMoney } from "../../shared/money";
 import type { Me } from "../../shared/schemas";
 import { mensagemDe } from "../api";
+import { copiarTexto } from "../copiar";
 import { primeiroNome } from "../format";
 import { chaveLive, useCloseLive, useLive, useLiveAction } from "../queries";
 import { t } from "../strings";
@@ -291,12 +292,8 @@ function ShareSheet({ aberta, aoFechar, titulo, url }: { aberta: boolean; aoFech
             largo
             icone={<Copy />}
             onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(url);
-                avisar(t.amigos.linkCopiado);
-              } catch {
-                avisar(url);
-              }
+              if (await copiarTexto(url)) avisar(t.amigos.linkCopiado);
+              else avisar(t.amigos.naoCopiou, { erro: true });
             }}
           >
             {t.amigos.copiarLink}

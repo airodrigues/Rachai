@@ -25,6 +25,15 @@ export function randomToken(): string {
   return toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
 }
 
+/**
+ * Código para ir dentro de um link enviado por WhatsApp: só letras e números.
+ * O token comum (base64url) tem `_` e `-`; o WhatsApp lê `_..._` como itálico e
+ * corta o link no meio, e a pessoa recebe um endereço que não abre.
+ */
+export function linkToken(bytes: number): string {
+  return toHex(crypto.getRandomValues(new Uint8Array(bytes)));
+}
+
 export async function sha256Hex(input: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return toHex(new Uint8Array(digest));

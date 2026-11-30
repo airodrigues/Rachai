@@ -6,7 +6,7 @@ import { addPersonSchema, updatePersonSchema, type InviteKind, type InviteLink, 
 import { requireUser } from "../auth/middleware";
 import { friendships, invites, users } from "../db/schema";
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
-import { newId, now, randomToken, sha256Hex } from "../lib/ids";
+import { newId, now, linkToken, sha256Hex } from "../lib/ids";
 import { areFriends, ensureFriendship, friendOf, toPerson } from "../lib/people";
 
 const INVITE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -106,7 +106,7 @@ peopleRoutes.post("/:id/invite", async (c) => {
     );
   }
 
-  const token = randomToken();
+  const token = linkToken(32);
   const t = now();
   await c.var.db.batch([
     // um link novo aposenta os anteriores ainda não usados

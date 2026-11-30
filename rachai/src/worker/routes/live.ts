@@ -13,7 +13,7 @@ import {
 import { requireUser } from "../auth/middleware";
 import { expenses, friendships, groupMembers, groups, shares } from "../db/schema";
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
-import { newId, now, randomToken } from "../lib/ids";
+import { linkToken, newId, now } from "../lib/ids";
 import { isMember, memberIds, peopleByIds } from "../lib/ledger";
 import { areFriends, orderedPair } from "../lib/people";
 import { announce, checkContext } from "./expenses";
@@ -69,7 +69,7 @@ liveRoutes.post("/", async (c) => {
   if (!participantIds.includes(body.payerId)) fail("invalid", "Quem pagou precisa estar na divisão.");
 
   const people = await peopleByIds(db, participantIds);
-  const id = randomToken().slice(0, 16);
+  const id = linkToken(10);
   const state: LiveState = {
     id,
     title: body.title,

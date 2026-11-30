@@ -5,6 +5,7 @@ import { whatsappShareLink } from "../../shared/invite-text";
 import type { GroupDetail } from "../../shared/schemas";
 import { createWhatsappGroupLink, groupDescriptionText, groupInviteText } from "../../shared/whatsapp";
 import { ApiError, mensagemDe } from "../api";
+import { copiarTexto } from "../copiar";
 import { instante } from "../format";
 import { useGroupAction, useSaveNotes } from "../queries";
 import { t } from "../strings";
@@ -18,12 +19,8 @@ const linkDoGrupo = (group: GroupDetail) => `${location.origin}/grupos/${group.i
 function useCopiar() {
   const avisar = useToast();
   return async (texto: string, aviso: string) => {
-    try {
-      await navigator.clipboard.writeText(texto);
-      avisar(aviso);
-    } catch {
-      avisar(texto);
-    }
+    if (await copiarTexto(texto)) avisar(aviso);
+    else avisar(t.amigos.naoCopiou, { erro: true });
   };
 }
 

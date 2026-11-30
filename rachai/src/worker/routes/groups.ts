@@ -15,7 +15,7 @@ import { friendships, groupMembers, groups, users, type GroupRow } from "../db/s
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { recordActivity } from "../lib/activity";
 import { pushCtx } from "../lib/push";
-import { newId, now, randomToken } from "../lib/ids";
+import { linkToken, newId, now } from "../lib/ids";
 import {
   groupDebts,
   isMember,
@@ -298,7 +298,7 @@ groupRoutes.post("/:id/invite-link", async (c) => {
   const g = await loadGroup(c);
   const updated = await c.var.db
     .update(groups)
-    .set({ inviteCode: randomToken().slice(0, 22) })
+    .set({ inviteCode: linkToken(12) })
     .where(eq(groups.id, g.id))
     .returning();
   return c.json({ group: await detail(c, updated[0]!) });

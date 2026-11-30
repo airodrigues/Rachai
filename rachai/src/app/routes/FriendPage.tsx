@@ -7,6 +7,7 @@ import { formatPhone, formatPhoneInput, normalizePhone } from "../../shared/phon
 import type { InviteLink, Me, Money, Person } from "../../shared/schemas";
 import { reminderText } from "../../shared/whatsapp";
 import { mensagemDe } from "../api";
+import { copiarTexto } from "../copiar";
 import { hojeISO, primeiroNome, textoSaldo } from "../format";
 import { useExpenses, useFriend, useInvitePerson, useRemind, useSettleAll, useUpdatePerson } from "../queries";
 import { t } from "../strings";
@@ -72,12 +73,8 @@ export function FriendPage({ me }: { me: Me }) {
   }
 
   async function copiar(url: string) {
-    try {
-      await navigator.clipboard.writeText(url);
-      avisar(t.amigos.linkCopiado);
-    } catch {
-      avisar(url);
-    }
+    if (await copiarTexto(url)) avisar(t.amigos.linkCopiado);
+    else avisar(t.amigos.naoCopiou, { erro: true });
   }
 
   return (
