@@ -27,7 +27,14 @@ export function AppShell({ me }: { me: Me }) {
     <div className="casca">
       <header className="barra-topo">
         <Marca />
-        <ThemeToggle />
+        <div className="barra-topo__fim">
+          {/* no celular não há lateral: é aqui que se vê de quem é a conta aberta */}
+          <NavLink to="/conta" className="barra-topo__conta" aria-label={`${t.nav.conta}: ${me.name}`}>
+            <Avatar nome={me.name} id={me.id} tamanho="pequeno" />
+            <span>{me.name.trim().split(/\s+/)[0]}</span>
+          </NavLink>
+          <ThemeToggle />
+        </div>
       </header>
 
       <aside className="lateral">

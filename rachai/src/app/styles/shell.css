@@ -84,6 +84,29 @@
   padding: calc(var(--e1) + env(safe-area-inset-top)) var(--e2) var(--e1) var(--e4);
   background: var(--papel);
 }
+.barra-topo__fim {
+  display: flex;
+  align-items: center;
+  gap: var(--e1);
+  min-width: 0;
+}
+.barra-topo__conta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e2);
+  min-width: 0;
+  max-width: 44vw;
+  padding: 2px var(--e3) 2px 2px;
+  border-radius: var(--raio-pilula);
+  color: var(--tinta);
+  font-weight: 650;
+  text-decoration: none;
+}
+.barra-topo__conta span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .barra-topo .marca {
   font-size: 1.375rem;
 }
