@@ -385,6 +385,13 @@ a.caderneta__linha:hover {
 
 /* ---------- Avisos rápidos ---------- */
 .torradas {
+  /* zera o visual padrão de popover do navegador */
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
   position: fixed;
   left: 50%;
   bottom: calc(var(--altura-abas) + var(--e4) + env(safe-area-inset-bottom));
@@ -394,6 +401,10 @@ a.caderneta__linha:hover {
   width: min(92vw, 440px);
   z-index: 60;
   pointer-events: none;
+}
+/* fechado, o popover some; num navegador sem popover esta regra é ignorada e a caixa fica como antes */
+.torradas[popover]:not(:popover-open) {
+  display: none;
 }
 .torrada {
   padding: var(--e3) var(--e4);

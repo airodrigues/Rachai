@@ -248,6 +248,13 @@ export function FriendPage({ me }: { me: Me }) {
               <Button variante="quieto" largo icone={<Copy />} onClick={() => copiar(convite.url)}>
                 {t.amigos.copiarLink}
               </Button>
+              <input
+                className="campo__entrada pequeno"
+                readOnly
+                value={convite.url}
+                aria-label={t.amigos.linkDoConvite}
+                onFocus={(e) => e.currentTarget.select()}
+              />
             </div>
           </div>
         )}

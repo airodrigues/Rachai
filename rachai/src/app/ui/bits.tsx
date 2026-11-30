@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { t } from "../strings";
 
 /* ---------- Avatar ---------- */
@@ -83,10 +83,27 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setItens((atual) => atual.filter((x) => x.id !== id)), opts?.erro ? 5000 : 3000);
   }, []);
   const valor = useMemo(() => avisar, [avisar]);
+
+  // Uma folha modal (<dialog>) fica na "camada do topo" do navegador, acima de qualquer
+  // z-index: o aviso saía atrás dela e a pessoa não via nada. Como popover, o aviso
+  // também vai para a camada do topo; reabrir a cada aviso o põe por cima da folha aberta.
+  const caixa = useRef<HTMLDivElement>(null);
+  const ultimo = itens[itens.length - 1]?.id;
+  useEffect(() => {
+    const el = caixa.current;
+    if (!el || typeof el.showPopover !== "function") return;
+    try {
+      if (el.matches(":popover-open")) el.hidePopover();
+      if (ultimo !== undefined) el.showPopover();
+    } catch {
+      // navegador sem popover: o aviso continua aparecendo fora das folhas
+    }
+  }, [ultimo]);
+
   return (
     <ToastContext.Provider value={valor}>
       {children}
-      <div className="torradas" aria-live="polite">
+      <div ref={caixa} className="torradas" aria-live="polite" popover="manual">
         {itens.map((x) => (
           <div key={x.id} className={x.erro ? "torrada torrada--erro" : "torrada"} role={x.erro ? "alert" : "status"}>
             {x.texto}

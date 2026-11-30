@@ -91,6 +91,7 @@ export const t = {
     abrirWhatsapp: "Abrir no WhatsApp",
     copiarLink: "Copiar link",
     linkCopiado: "Link copiado",
+    linkDoConvite: "Link do convite",
     naoCopiou: "Não deu para copiar. Segure o dedo sobre o link e copie à mão.",
   },
   grupos: {
