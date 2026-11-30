@@ -1,4 +1,4 @@
-import { ArrowLeft, Copy, HandCoins, MessageCircle, Plus, ReceiptText } from "lucide-react";
+import { ArrowLeft, Copy, HandCoins, MessageCircle, Plus, Radio, ReceiptText } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { whatsappLink } from "../../shared/invite-text";
@@ -106,6 +106,12 @@ export function FriendPage({ me }: { me: Me }) {
         <Button variante="contorno" icone={<HandCoins />} onClick={() => setAcertando(true)}>
           {t.amigo.acertar}
         </Button>
+        <Link className={classeBotao({ variante: "contorno" })} to={`/ao-vivo/nova?amigo=${person.id}`}>
+          <span className="botao__icone" aria-hidden="true">
+            <Radio />
+          </span>
+          {t.aoVivo.botao}
+        </Link>
         {saldosAbertos > 1 && (
           <Button
             variante="contorno"

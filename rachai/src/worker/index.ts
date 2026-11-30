@@ -8,6 +8,8 @@ import { balanceRoutes } from "./routes/balances";
 import { collabRoutes } from "./routes/collab";
 import { expenseRoutes, paymentRoutes } from "./routes/expenses";
 import { groupRoutes } from "./routes/groups";
+import { liveRoutes, liveStub } from "./routes/live";
+import { readSession } from "./auth/session";
 import { inviteRoutes } from "./routes/invites";
 import { meRoutes } from "./routes/me";
 import { peopleRoutes } from "./routes/people";
@@ -38,6 +40,7 @@ api.route("/expenses", expenseRoutes);
 api.route("/payments", paymentRoutes);
 api.route("/", balanceRoutes);
 api.route("/", collabRoutes);
+api.route("/live", liveRoutes);
 
 const app = new Hono<AppEnv>();
 
@@ -51,6 +54,23 @@ app.onError((err, c) => {
   return c.json({ error: "internal", message: "Algo deu errado. Tente de novo." }, 500);
 });
 
+/**
+ * Conexão WebSocket da divisão ao vivo. Fica fora do grupo `api` porque uma resposta
+ * 101 não pode ter cabeçalhos alterados depois. Só participante conecta, e a conexão
+ * é somente leitura: toda escrita passa pelas rotas HTTP.
+ */
+app.get("/api/live/:id/ws", async (c) => {
+  c.set("db", getDb(c.env));
+  const session = await readSession(c);
+  if (!session) return c.json({ error: "unauthorized" }, 401);
+  const stub = liveStub(c.env, c.req.param("id"));
+  const state = await stub.getState();
+  if (!state || !state.participants.some((p) => p.id === session.user.id)) return c.json({ error: "not_found" }, 404);
+  return stub.fetch(c.req.raw);
+});
+
 app.route("/api", api);
 
 export default app;
+
+export { LiveSplit } from "./live/LiveSplit";

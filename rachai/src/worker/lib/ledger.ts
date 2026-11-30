@@ -1,7 +1,6 @@
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { expenseDebts, netByUser, simplifyDebts, sumDebts, type Debt, type ShareRow } from "../../shared/balances";
 import type { DebtDto, ExpenseDto, Money, Person } from "../../shared/schemas";
-import type { SplitInput } from "../../shared/split";
 import type { Db } from "../db/client";
 import { expenses, groupMembers, groups, shares, users, type ExpenseRow } from "../db/schema";
 import { toPerson } from "./people";
@@ -129,10 +128,10 @@ export async function pairBalances(db: Db, me: string): Promise<PairBalance[]> {
 /* ---------- Despesas ---------- */
 
 export function toExpenseDto(e: ExpenseRow, expenseShares: { userId: string; paidMinor: number; owedMinor: number }[]): ExpenseDto {
-  let split: SplitInput | null = null;
+  let split: ExpenseDto["split"] = null;
   if (e.splitInput) {
     try {
-      split = JSON.parse(e.splitInput) as SplitInput;
+      split = JSON.parse(e.splitInput) as ExpenseDto["split"];
     } catch {
       split = null;
     }

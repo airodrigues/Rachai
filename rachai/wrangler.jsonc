@@ -16,6 +16,10 @@
       "migrations_dir": "drizzle"
     }
   ],
+  "durable_objects": {
+    "bindings": [{ "name": "LIVE", "class_name": "LiveSplit" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveSplit"] }],
   "vars": {
     "PBKDF2_ITERS": "100000"
   }

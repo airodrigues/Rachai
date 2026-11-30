@@ -49,7 +49,7 @@ function splitMessage(error: SplitError, diff: number | undefined, currency: str
  * Confere o contexto: em grupo, todos precisam ser membros; fora de grupo, quem
  * lança precisa participar e os demais precisam ser amigos dele.
  */
-async function checkContext(c: Ctx, groupId: string | null, participantIds: string[]): Promise<void> {
+export async function checkContext(c: Ctx, groupId: string | null, participantIds: string[]): Promise<void> {
   const db = c.var.db;
   const me = c.var.user.id;
   if (groupId !== null) {

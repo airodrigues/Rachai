@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Debt } from "./balances";
+import type { BillAdjustment, BillItem } from "./itemized";
 import { isCategory } from "./categories";
 import { currencyOf, MAX_MINOR } from "./money";
 import type { SplitInput } from "./split";
@@ -195,7 +196,8 @@ export type ExpenseDto = {
   notes: string | null;
   isPayment: boolean;
   splitType: string;
-  split: SplitInput | null;
+  /** A divisão como foi digitada; em despesa vinda da divisão ao vivo, a conta por itens. */
+  split: SplitInput | { type: "itemized"; items: BillItem[]; adjustments: BillAdjustment[] } | null;
   shares: ShareDto[];
   createdBy: string;
   updatedBy: string | null;

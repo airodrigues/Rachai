@@ -125,6 +125,35 @@ export function ExpensePage({ me }: { me: Me }) {
         </ul>
       )}
 
+      {e.split?.type === "itemized" && (
+        <>
+          <h3 className="pagina__secao-titulo">{t.aoVivo.conta}</h3>
+          <ul className="caderneta">
+            {e.split.items.map((item) => (
+              <li key={item.id} className="caderneta__linha">
+                <span className="caderneta__corpo">
+                  <span className="caderneta__titulo" style={{ display: "block" }}>
+                    {item.name}
+                  </span>
+                  <span className="caderneta__detalhe" style={{ display: "block" }}>
+                    {item.claimedBy.map((u) => nome(u)).join(", ")}
+                  </span>
+                </span>
+                <span className="caderneta__fim">{dinheiro(item.amountMinor)}</span>
+              </li>
+            ))}
+            {e.split.adjustments.map((a) => (
+              <li key={a.id} className="caderneta__linha">
+                <span className="caderneta__corpo">
+                  <span className="caderneta__titulo">{a.name}</span>
+                </span>
+                <span className="caderneta__fim">{dinheiro(a.amountMinor)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
       {e.notes && (
         <div className="pagina__bloco">
           <p className="nota">{e.notes}</p>

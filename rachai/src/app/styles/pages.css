@@ -435,3 +435,81 @@
   margin-left: auto;
   border: 0;
 }
+
+/* ---------- Fase 4: divisão ao vivo ---------- */
+.item-conta {
+  display: grid;
+  grid-template-columns: 1fr 112px 44px;
+  gap: var(--e2);
+  align-items: center;
+}
+.item-conta .campo__entrada {
+  min-height: 48px;
+}
+.item-vivo {
+  display: flex;
+  align-items: center;
+  gap: var(--e3);
+  width: 100%;
+  min-height: 72px;
+  padding: var(--e3) var(--e4);
+  border: 0;
+  border-left: 6px solid transparent;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.item-vivo[aria-pressed="true"] {
+  border-left-color: var(--caneta);
+  background: var(--caneta-suave);
+}
+.item-vivo--solto {
+  border-left-color: var(--pagar);
+}
+.item-vivo__quem {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.item-vivo__valor {
+  flex: none;
+  font-family: var(--fonte-titulo);
+  font-stretch: 80%;
+  font-weight: 800;
+  font-size: 1.125rem;
+}
+.ao-vivo-rodape {
+  position: sticky;
+  bottom: calc(var(--altura-abas) + env(safe-area-inset-bottom));
+  display: grid;
+  gap: var(--e2);
+  padding: var(--e3) var(--e4);
+  background: var(--papel);
+  border-top: 1px solid var(--pauta);
+}
+@media (min-width: 900px) {
+  .ao-vivo-rodape {
+    bottom: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+.sinal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--tinta-2);
+}
+.sinal::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pagar);
+}
+.sinal--ok::before {
+  background: var(--receber);
+}

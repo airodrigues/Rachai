@@ -16,6 +16,7 @@ import type {
   PaymentInput,
   Person,
 } from "../shared/schemas";
+import type { CreateLiveInput, LiveState } from "../shared/live";
 import { api, ApiError } from "./api";
 
 export const chaves = {
@@ -363,5 +364,57 @@ export function useSettleAll() {
   return useMutation({
     mutationFn: (body: { friendId: string; date: string }) => api<{ created: number }>("/payments/settle-all", { body }),
     onSettled: refresh,
+  });
+}
+
+/* ---------- Divisão ao vivo ---------- */
+
+export const chaveLive = (id: string) => ["live", id] as const;
+
+export function useLive(id: string, aoVivo: boolean) {
+  return useQuery({
+    queryKey: chaveLive(id),
+    queryFn: async () => (await api<{ state: LiveState }>(`/live/${id}`)).state,
+    retry: false,
+    // com o WebSocket conectado o estado chega sozinho; sem ele, consulta de tempos em tempos
+    refetchInterval: aoVivo ? false : 4000,
+  });
+}
+
+export function useCreateLive() {
+  return useMutation({
+    mutationFn: async (body: CreateLiveInput) => (await api<{ state: LiveState }>("/live", { body })).state,
+  });
+}
+
+type LiveAction =
+  | { tipo: "marcar"; itemId: string; userId?: string; on: boolean }
+  | { tipo: "item"; name: string; amountMinor: number }
+  | { tipo: "removerItem"; itemId: string }
+  | { tipo: "pessoa"; name: string; phone?: string };
+
+export function useLiveAction(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (a: LiveAction) => {
+      const res =
+        a.tipo === "marcar"
+          ? await api<{ state: LiveState }>(`/live/${id}/claim`, { body: { itemId: a.itemId, userId: a.userId, on: a.on } })
+          : a.tipo === "item"
+            ? await api<{ state: LiveState }>(`/live/${id}/items`, { body: { name: a.name, amountMinor: a.amountMinor } })
+            : a.tipo === "removerItem"
+              ? await api<{ state: LiveState }>(`/live/${id}/items/${a.itemId}`, { method: "DELETE" })
+              : await api<{ state: LiveState }>(`/live/${id}/people`, { body: { name: a.name, phone: a.phone } });
+      return res.state;
+    },
+    onSuccess: (state) => qc.setQueryData(chaveLive(id), state),
+  });
+}
+
+export function useCloseLive(id: string) {
+  const refresh = useRefreshLedger();
+  return useMutation({
+    mutationFn: () => api<{ expenseId: string }>(`/live/${id}/close`, { method: "POST" }),
+    onSuccess: refresh,
   });
 }

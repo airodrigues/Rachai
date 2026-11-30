@@ -12,6 +12,8 @@ import { GroupPage } from "./routes/GroupPage";
 import { GroupsPage } from "./routes/GroupsPage";
 import { ActivityPage } from "./routes/ActivityPage";
 import { JoinGroupPage } from "./routes/JoinGroupPage";
+import { LiveNewPage } from "./routes/LiveNewPage";
+import { LivePage } from "./routes/LivePage";
 import { SetupPage } from "./routes/SetupPage";
 import { AppShell } from "./shell/AppShell";
 import { Loading } from "./ui/bits";
@@ -45,6 +47,8 @@ export function App() {
           <Route path="/despesas/:id/editar" element={<ExpenseFormPage me={user} />} />
           <Route path="/atividade" element={<ActivityPage me={user} />} />
           <Route path="/g/:code" element={<JoinGroupPage />} />
+          <Route path="/ao-vivo/nova" element={<LiveNewPage me={user} />} />
+          <Route path="/ao-vivo/:id" element={<LivePage me={user} />} />
           <Route path="/conta" element={<AccountPage me={user} />} />
           <Route path="*" element={<Navigate to="/amigos" replace />} />
         </Route>
@@ -53,6 +57,7 @@ export function App() {
           <Route path="/entrar" element={<LoginPage />} />
           {/* quem chega por link de grupo sem sessão entra e continua no mesmo endereço */}
           <Route path="/g/:code" element={<LoginPage />} />
+          <Route path="/ao-vivo/:id" element={<LoginPage />} />
           <Route path="/instalar" element={<SetupPage />} />
           <Route path="*" element={<Navigate to="/entrar" replace />} />
         </>

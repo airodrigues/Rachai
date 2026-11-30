@@ -1,4 +1,4 @@
-import { ArrowLeft, HandCoins, MessageCircle, Plus, ReceiptText, Settings2, UserPlus } from "lucide-react";
+import { ArrowLeft, HandCoins, MessageCircle, Plus, Radio, ReceiptText, Settings2, UserPlus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { formatMoney } from "../../shared/money";
@@ -98,6 +98,12 @@ export function GroupPage({ me }: { me: Me }) {
             <Button variante="contorno" icone={<HandCoins />} onClick={() => setAcerto({ aberta: true, sugestao: sugestaoPadrao })}>
               {t.amigo.acertar}
             </Button>
+            <Link className={classeBotao({ variante: "contorno" })} to={`/ao-vivo/nova?grupo=${g.id}`}>
+              <span className="botao__icone" aria-hidden="true">
+                <Radio />
+              </span>
+              {t.aoVivo.botao}
+            </Link>
             {g.whatsappUrl && (
               <a className={classeBotao({ variante: "whatsapp" })} href={g.whatsappUrl} target="_blank" rel="noopener noreferrer">
                 <span className="botao__icone" aria-hidden="true">

@@ -128,7 +128,9 @@ function ExpenseForm({
   );
 
   /* como dividir */
-  const inicial = expense?.split ?? null;
+  // despesa vinda da divisão ao vivo guarda a conta por itens; ao editar, reabre como valores exatos
+  const guardada = expense?.split ?? null;
+  const inicial = guardada && guardada.type !== "itemized" ? guardada : null;
   const [splitType, setSplitType] = useState<SplitType>(inicial?.type ?? (expense ? "exact" : "equal"));
   const [fora, setFora] = useState<Set<string>>(() => {
     // na divisão igual guarda-se quem ficou de fora: assim, quem entra depois já vem marcado

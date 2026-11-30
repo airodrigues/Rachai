@@ -2,10 +2,10 @@ import { and, eq, isNull, ne, or } from "drizzle-orm";
 import { Hono } from "hono";
 import { inviteMessage, whatsappLink } from "../../shared/invite-text";
 import { normalizePhone } from "../../shared/phone";
-import { addPersonSchema, type InviteKind, type InviteLink } from "../../shared/schemas";
+import { addPersonSchema, type InviteKind, type InviteLink, type Person } from "../../shared/schemas";
 import { requireUser } from "../auth/middleware";
 import { friendships, invites, users } from "../db/schema";
-import { fail, readBody, type AppEnv } from "../lib/http";
+import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { newId, now, randomToken, sha256Hex } from "../lib/ids";
 import { areFriends, ensureFriendship, friendOf, toPerson } from "../lib/people";
 
@@ -37,8 +37,7 @@ peopleRoutes.get("/", async (c) => {
  * Adiciona alguém pelo nome e, se houver, celular. Mesmo número em qualquer
  * formato cai na mesma pessoa; sem número, é sempre uma pessoa nova.
  */
-peopleRoutes.post("/", async (c) => {
-  const body = await readBody(c, addPersonSchema);
+export async function addPersonFor(c: Ctx, body: { name: string; phone?: string | null }): Promise<{ person: Person; created: boolean }> {
   const me = c.var.user;
   let phone: string | null = null;
   if (body.phone != null && body.phone.trim() !== "") {
@@ -48,7 +47,7 @@ peopleRoutes.post("/", async (c) => {
     const existing = (await c.var.db.select().from(users).where(eq(users.phone, phone)).limit(1))[0];
     if (existing) {
       await ensureFriendship(c.var.db, me.id, existing.id);
-      return c.json({ person: toPerson(existing), created: false });
+      return { person: toPerson(existing), created: false };
     }
   }
 
@@ -71,7 +70,12 @@ peopleRoutes.post("/", async (c) => {
     }),
   ]);
   const created = (await c.var.db.select().from(users).where(eq(users.id, id)))[0]!;
-  return c.json({ person: toPerson(created), created: true });
+  return { person: toPerson(created), created: true };
+}
+
+peopleRoutes.post("/", async (c) => {
+  const body = await readBody(c, addPersonSchema);
+  return c.json(await addPersonFor(c, body));
 });
 
 /**
