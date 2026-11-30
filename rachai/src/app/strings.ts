@@ -351,6 +351,47 @@ export const t = {
     pagou: "Quem pagou a conta",
     conta: "A conta",
   },
+  repetir: {
+    rotulo: "Repetir",
+    opcoes: {
+      never: "Não repetir",
+      daily: "Todo dia",
+      weekly: "Toda semana",
+      fortnightly: "A cada duas semanas",
+      monthly: "Todo mês",
+      yearly: "Todo ano",
+    } as Record<string, string>,
+    proxima: (intervalo: string, quando: string) => `${intervalo}. A próxima entra em ${quando}.`,
+    gerada: "Esta despesa veio de uma despesa recorrente.",
+    verOrigem: "Ver a original",
+  },
+  recibo: {
+    titulo: "Recibo",
+    anexar: "Anexar foto do recibo",
+    trocar: "Trocar a foto",
+    remover: "Remover",
+    anexado: "Recibo anexado",
+    removido: "Recibo removido",
+    alt: "Foto do recibo desta despesa",
+  },
+  totais: {
+    botao: "Totais",
+    titulo: (grupo: string) => `Totais de ${grupo}`,
+    gasto: "Total gasto",
+    porCategoria: "Por categoria",
+    porMes: "Por mês",
+    porPessoa: "Parte de cada pessoa",
+    pagou: (v: string) => `pagou ${v}`,
+    vazio: "Ainda não há o que somar",
+    vazioTexto: "Os totais aparecem depois da primeira despesa do grupo.",
+  },
+  exportar: {
+    botao: "Exportar planilha",
+  },
+  aviso: {
+    botao: "Avisar no Rachaí",
+    enviado: "Lembrete enviado",
+  },
 };
 
 export const MOEDAS: { code: string; nome: string }[] = [

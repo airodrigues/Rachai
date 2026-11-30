@@ -513,3 +513,55 @@
 .sinal--ok::before {
   background: var(--receber);
 }
+
+/* ---------- Fase 5: totais e recibo ---------- */
+.barras {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--e3);
+}
+.barras__linha {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px var(--e3);
+  align-items: baseline;
+}
+.barras__rotulo {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.barras__valor {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.barras__trilho {
+  grid-column: 1 / -1;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--folha-2);
+  border: 1px solid var(--pauta);
+  overflow: hidden;
+}
+.barras__barra {
+  display: block;
+  height: 100%;
+  background: var(--caneta);
+}
+.barras__nota {
+  grid-column: 1 / -1;
+  font-size: 0.8125rem;
+  color: var(--tinta-2);
+}
+.recibo {
+  display: block;
+  max-width: min(100%, 360px);
+  max-height: 480px;
+  border-radius: var(--raio-papel);
+  border: 1px solid var(--pauta);
+  object-fit: contain;
+  background: #fff;
+}

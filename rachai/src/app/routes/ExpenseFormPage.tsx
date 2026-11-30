@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { CATEGORIES, DEFAULT_CATEGORY } from "../../shared/categories";
 import { CURRENCIES, formatMoney, formatMoneyInput, parseMoney } from "../../shared/money";
+import { REPEAT_INTERVALS, type RepeatInterval } from "../../shared/recurrence";
 import type { ExpenseDto, ExpenseInput, GroupSummary, Me, Person } from "../../shared/schemas";
 import { computeSplit, SPLIT_TYPES, validatePaid, type SplitInput, type SplitType } from "../../shared/split";
 import { ApiError, mensagemDe } from "../api";
@@ -97,6 +98,7 @@ function ExpenseForm({
   const [date, setDate] = useState(expense?.date ?? hojeISO());
   const [categoryId, setCategoryId] = useState(expense?.categoryId ?? DEFAULT_CATEGORY);
   const [notes, setNotes] = useState(expense?.notes ?? "");
+  const [repetir, setRepetir] = useState<RepeatInterval>(expense?.repeatInterval ?? "never");
   const [groupId, setGroupId] = useState<string>(
     expense ? (expense.groupId ?? "") : groupIdInicial && groups.some((g) => g.id === groupIdInicial) ? groupIdInicial : "",
   );
@@ -287,6 +289,7 @@ function ExpenseForm({
       notes: notes.trim() || null,
       paid,
       split,
+      repeatInterval: repetir,
       ...(expense ? { version: expense.version } : {}),
     };
     save.mutate(body, {
@@ -524,6 +527,14 @@ function ExpenseForm({
             </>
           )
         )}
+
+        <SelectField rotulo={t.repetir.rotulo} value={repetir} onChange={(e) => setRepetir(e.target.value as RepeatInterval)}>
+          {REPEAT_INTERVALS.map((r) => (
+            <option key={r} value={r}>
+              {t.repetir.opcoes[r]}
+            </option>
+          ))}
+        </SelectField>
 
         <div className="campo">
           <label className="campo__rotulo" htmlFor="despesa-notas">

@@ -1,4 +1,4 @@
-import { ArrowLeft, HandCoins, MessageCircle, Plus, Radio, ReceiptText, Settings2, UserPlus } from "lucide-react";
+import { ArrowLeft, ChartColumn, Download, HandCoins, MessageCircle, Plus, Radio, ReceiptText, Settings2, UserPlus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { formatMoney } from "../../shared/money";
@@ -127,6 +127,21 @@ export function GroupPage({ me }: { me: Me }) {
               </Comanda>
             </div>
           )}
+
+          <div className="pagina__bloco linha-acoes">
+            <Link className={classeBotao({ variante: "quieto", pequeno: true })} to={`/grupos/${g.id}/totais`}>
+              <span className="botao__icone" aria-hidden="true">
+                <ChartColumn />
+              </span>
+              {t.totais.botao}
+            </Link>
+            <a className={classeBotao({ variante: "quieto", pequeno: true })} href={`/api/groups/${g.id}/export.csv`} download>
+              <span className="botao__icone" aria-hidden="true">
+                <Download />
+              </span>
+              {t.exportar.botao}
+            </a>
+          </div>
 
           <NotesBlock group={g} />
         </>

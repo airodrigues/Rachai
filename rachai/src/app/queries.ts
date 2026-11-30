@@ -10,6 +10,7 @@ import type {
   FriendDetail,
   GroupDetail,
   GroupSummary,
+  GroupTotals,
   InviteInfo,
   InviteLink,
   Me,
@@ -417,4 +418,33 @@ export function useCloseLive(id: string) {
     mutationFn: () => api<{ expenseId: string }>(`/live/${id}/close`, { method: "POST" }),
     onSuccess: refresh,
   });
+}
+
+/* ---------- Extras ---------- */
+
+export function useGroupTotals(groupId: string) {
+  return useQuery({ queryKey: ["group", groupId, "totals"], queryFn: () => api<GroupTotals>(`/groups/${groupId}/totals`) });
+}
+
+export function useReceiptAction(expenseId: string) {
+  const refresh = useRefreshLedger();
+  return useMutation({
+    mutationFn: async (a: { tipo: "enviar"; blob: Blob } | { tipo: "remover" }) => {
+      // a foto vai como corpo binário, fora do `api()` que só fala JSON
+      const res = await fetch(`/api/expenses/${expenseId}/receipt`, {
+        method: a.tipo === "enviar" ? "PUT" : "DELETE",
+        headers: a.tipo === "enviar" ? { "content-type": a.blob.type || "image/jpeg" } : undefined,
+        body: a.tipo === "enviar" ? a.blob : undefined,
+        credentials: "same-origin",
+      });
+      const data = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+      if (!res.ok) throw new ApiError(res.status, (data?.error as never) ?? "internal", data?.message ?? "Algo deu errado. Tente de novo.");
+      return data;
+    },
+    onSettled: refresh,
+  });
+}
+
+export function useRemind(friendId: string) {
+  return useMutation({ mutationFn: () => api<{ ok: true }>(`/friends/${friendId}/remind`, { method: "POST" }) });
 }

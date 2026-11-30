@@ -1,4 +1,4 @@
-import { ArrowLeft, Copy, HandCoins, MessageCircle, Plus, Radio, ReceiptText } from "lucide-react";
+import { ArrowLeft, BellRing, Copy, Download, HandCoins, MessageCircle, Plus, Radio, ReceiptText } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { whatsappLink } from "../../shared/invite-text";
@@ -8,7 +8,7 @@ import type { InviteLink, Me, Money } from "../../shared/schemas";
 import { reminderText } from "../../shared/whatsapp";
 import { mensagemDe } from "../api";
 import { hojeISO, primeiroNome, textoSaldo } from "../format";
-import { useExpenses, useFriend, useInvitePerson, useSettleAll } from "../queries";
+import { useExpenses, useFriend, useInvitePerson, useRemind, useSettleAll } from "../queries";
 import { t } from "../strings";
 import { Avatar, EmptyState, Loading, useToast } from "../ui/bits";
 import { Button, classeBotao, IconButton } from "../ui/Button";
@@ -43,6 +43,7 @@ export function FriendPage({ me }: { me: Me }) {
   const expenses = useExpenses({ friendId: id });
   const invite = useInvitePerson();
   const settleAll = useSettleAll();
+  const remind = useRemind(id);
   const avisar = useToast();
   const [acertando, setAcertando] = useState(false);
   const [convite, setConvite] = useState<InviteLink | null>(null);
@@ -175,6 +176,26 @@ export function FriendPage({ me }: { me: Me }) {
           </ul>
         </>
       )}
+
+      <div className="pagina__bloco linha-acoes">
+        {aReceber.length > 0 && person.registrationStatus === "confirmed" && (
+          <Button
+            variante="quieto"
+            pequeno
+            icone={<BellRing />}
+            ocupado={remind.isPending}
+            onClick={() => remind.mutate(undefined, { onSuccess: () => avisar(t.aviso.enviado), onError: (err) => avisar(mensagemDe(err), { erro: true }) })}
+          >
+            {t.aviso.botao}
+          </Button>
+        )}
+        <a className={classeBotao({ variante: "quieto", pequeno: true })} href={`/api/friends/${person.id}/export.csv`} download>
+          <span className="botao__icone" aria-hidden="true">
+            <Download />
+          </span>
+          {t.exportar.botao}
+        </a>
+      </div>
 
       <h3 className="pagina__secao-titulo">{t.amigo.despesas}</h3>
       {expenses.isPending ? (

@@ -12,6 +12,7 @@ import { t } from "../strings";
 import { Avatar, EmptyState, Loading, useToast } from "../ui/bits";
 import { Button, classeBotao, IconButton } from "../ui/Button";
 import { Comments } from "../ui/Comments";
+import { Receipt } from "../ui/Receipt";
 import { CategoryIcon, MinhaParte } from "../ui/ledger";
 
 export function ExpensePage({ me }: { me: Me }) {
@@ -125,6 +126,15 @@ export function ExpensePage({ me }: { me: Me }) {
         </ul>
       )}
 
+      {e.repeatInterval !== "never" && e.nextRepeatDate && (
+        <p className="pagina__bloco pequeno texto-2">{t.repetir.proxima(t.repetir.opcoes[e.repeatInterval]!, dataLonga(e.nextRepeatDate))}</p>
+      )}
+      {e.repeatOf && (
+        <p className="pagina__bloco pequeno texto-2">
+          {t.repetir.gerada} <Link to={`/despesas/${e.repeatOf}`}>{t.repetir.verOrigem}</Link>
+        </p>
+      )}
+
       {e.split?.type === "itemized" && (
         <>
           <h3 className="pagina__secao-titulo">{t.aoVivo.conta}</h3>
@@ -189,6 +199,8 @@ export function ExpensePage({ me }: { me: Me }) {
           </a>
         </div>
       )}
+
+      {!e.isPayment && <Receipt expenseId={e.id} temRecibo={e.hasReceipt} versao={e.updatedAt} bloqueado={e.deletedAt !== null} />}
 
       <Comments expenseId={e.id} me={me.id} />
     </>

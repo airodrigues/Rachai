@@ -15,6 +15,7 @@ import { JoinGroupPage } from "./routes/JoinGroupPage";
 import { LiveNewPage } from "./routes/LiveNewPage";
 import { LivePage } from "./routes/LivePage";
 import { SetupPage } from "./routes/SetupPage";
+import { TotalsPage } from "./routes/TotalsPage";
 import { AppShell } from "./shell/AppShell";
 import { Loading } from "./ui/bits";
 
@@ -42,6 +43,7 @@ export function App() {
           <Route path="/amigos/:id" element={<FriendPage me={user} />} />
           <Route path="/grupos" element={<GroupsPage />} />
           <Route path="/grupos/:id" element={<GroupPage me={user} />} />
+          <Route path="/grupos/:id/totais" element={<TotalsPage />} />
           <Route path="/despesas/nova" element={<ExpenseFormPage me={user} />} />
           <Route path="/despesas/:id" element={<ExpensePage me={user} />} />
           <Route path="/despesas/:id/editar" element={<ExpenseFormPage me={user} />} />

@@ -36,7 +36,7 @@
 - `dueOccurrences(nextISO: string, todayISO: string, interval, anchorDay, max = 36): { dates: string[]; next: string }`
 - `toCsv(rows: (string | number)[][]): string`
 
-- [ ] Testes (fim de mês, 29 de fevereiro, atraso de vários períodos; escapes do CSV). Implementar.
+- [x] Testes (fim de mês, 29 de fevereiro, atraso de vários períodos; escapes do CSV). Implementar.
 
 ### Task 2: API
 
@@ -46,10 +46,10 @@
 - `PUT|GET|DELETE /api/expenses/:id/receipt`.
 - `POST /api/friends/:id/remind`.
 
-- [ ] Testes dos itens 1 a 5. Implementar.
+- [x] Testes dos itens 1 a 5. Implementar.
 
 ### Task 3: Telas
 
 - Formulário de despesa: repetir. Detalhe: recorrência, recibo. Grupo: totais e exportar. Amigo: exportar, avisar no app.
 
-- [ ] Conferir no navegador.
+- [x] Conferir no navegador.
