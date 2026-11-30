@@ -35,11 +35,16 @@ export async function escolherDaAgenda(): Promise<Escolha> {
     registrar("agenda", { passo: "sem-suporte" });
     return { contatos: [], escolhidos: 0, erro: null };
   }
-  registrar("agenda", { passo: "abrindo" });
+  const inicio = Date.now();
   try {
-    const picked = await m.select(["name", "tel"], { multiple: true });
+    // nada entre o toque e este pedido: o seletor exige nascer direto do gesto da pessoa
+    const pedido = m.select(["name", "tel"], { multiple: true });
+    registrar("agenda", { passo: "abrindo", semFolha: !document.querySelector("dialog[open]") });
+    const picked = await pedido;
     registrar("agenda", {
       passo: "voltou",
+      ms: Date.now() - inicio,
+      foco: document.hasFocus(),
       tipo: Array.isArray(picked) ? "lista" : typeof picked,
       quantos: Array.isArray(picked) ? picked.length : null,
       // só o formato: quantos nomes, e os telefones com os dígitos trocados por 9

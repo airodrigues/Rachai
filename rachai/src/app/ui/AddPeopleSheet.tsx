@@ -11,7 +11,7 @@ import { t } from "../strings";
 import { useToast } from "./bits";
 import { Button } from "./Button";
 import { Field, PhoneField } from "./Field";
-import { Sheet } from "./Sheet";
+import { pausarFolha, Sheet } from "./Sheet";
 
 type Candidato = { nome: string; telefone: string; valido: boolean; marcado: boolean };
 
@@ -108,13 +108,17 @@ export function AddPeopleSheet({
     setRecado(null);
     // enquanto o seletor do sistema está na frente, a folha não pode se fechar sozinha
     escolhendo.current = true;
+    // a folha modal sai da frente antes de o seletor abrir (no mesmo toque) e volta quando ele fecha
+    const voltar = pausarFolha();
     try {
       const r = await escolherDaAgenda();
+      voltar();
       if (r.erro) setRecado(t.pessoas.agendaFalhou(r.erro));
       else if (r.escolhidos === 0) setRecado(t.pessoas.nadaEscolhido);
       else if (r.contatos.length === 0) setRecado(t.pessoas.semTelefone);
       else await receber(r.contatos);
     } finally {
+      voltar();
       escolhendo.current = false;
     }
   }

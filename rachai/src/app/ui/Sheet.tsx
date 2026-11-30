@@ -38,6 +38,9 @@ export function Sheet({
       className="folha"
       aria-labelledby={tituloId}
       onClose={() => {
+        // Fechada de propósito por um instante (ver `pausarFolha`): ninguém é avisado. O aviso de
+        // "fechou" do navegador pode chegar atrasado, com a folha já de volta: aberta, ele não vale.
+        if (ref.current?.dataset.pausada || ref.current?.open) return;
         aoFechar();
         // Se quem controla a folha recusou o fechamento (por exemplo, enquanto o seletor de
         // contatos do sistema está na frente), ela volta a abrir em vez de sumir sozinha.
@@ -65,4 +68,19 @@ export function Sheet({
       )}
     </dialog>
   );
+}
+
+/**
+ * Tira a folha aberta da frente sem fechá-la de verdade e devolve a função que a traz de volta.
+ * Serve para abrir uma janela do sistema (o seletor de contatos) sem uma folha modal por cima da página.
+ */
+export function pausarFolha(): () => void {
+  const dialog = document.querySelector<HTMLDialogElement>("dialog.folha[open]");
+  if (!dialog) return () => undefined;
+  dialog.dataset.pausada = "1";
+  dialog.close();
+  return () => {
+    if (!dialog.open && dialog.isConnected) dialog.showModal();
+    delete dialog.dataset.pausada;
+  };
 }
