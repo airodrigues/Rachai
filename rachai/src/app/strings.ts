@@ -405,6 +405,17 @@ export const t = {
     enviadas: (n: number) => (n === 1 ? "1 despesa guardada foi enviada" : `${n} despesas guardadas foram enviadas`),
     recusada: (d: string) => `A despesa "${d}" não pôde ser enviada e foi descartada. Lance de novo.`,
   },
+  leitura: {
+    botao: "Ler recibo por foto",
+    botaoConta: "Ler a conta por foto",
+    lendo: "Lendo o recibo. Leva alguns segundos.",
+    pronto: "Recibo lido. Confira os dados antes de salvar.",
+    semNada: "Não deu para ler nada nessa foto. Tente outra, mais nítida e reta.",
+    semTotal: "Não achei o total nessa foto. Digite o valor à mão.",
+    semItens: "Li o total, mas não os itens. Digite os itens à mão.",
+    naoFecha: (soma: string, total: string) => `Os itens lidos somam ${soma}, mas o total do recibo é ${total}. Confira linha por linha.`,
+    ajuda: "A foto é enviada à Cloudflare só para a leitura. O resultado é uma sugestão: confira antes de salvar.",
+  },
 };
 
 export const MOEDAS: { code: string; nome: string }[] = [

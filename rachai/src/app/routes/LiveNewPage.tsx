@@ -1,7 +1,8 @@
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { CURRENCIES, formatMoney, parseMoney } from "../../shared/money";
+import { CURRENCIES, formatMoney, formatMoneyInput, parseMoney } from "../../shared/money";
+import type { ReceiptSuggestion } from "../../shared/receipt";
 import type { Me, Person } from "../../shared/schemas";
 import { mensagemDe } from "../api";
 import { hojeISO } from "../format";
@@ -10,6 +11,7 @@ import { t } from "../strings";
 import { Avatar, EmptyState, Loading } from "../ui/bits";
 import { Button, IconButton } from "../ui/Button";
 import { Field, SelectField } from "../ui/Field";
+import { ScanButton } from "../ui/Receipt";
 
 type Linha = { chave: number; nome: string; valor: string };
 type Ajuste = { chave: number; nome: string; valor: string; desconto: boolean };
@@ -57,6 +59,23 @@ export function LiveNewPage({ me }: { me: Me }) {
   const mudaLinha = (chave: number, campo: "nome" | "valor", v: string) =>
     setLinhas((atual) => atual.map((l) => (l.chave === chave ? { ...l, [campo]: v } : l)));
 
+  /** A leitura substitui os itens e as taxas pelo que estava no recibo; o nome só entra se estiver vazio. */
+  function preencher(s: ReceiptSuggestion) {
+    // setter funcional: o que a pessoa digitou enquanto a leitura corria não é apagado
+    if (s.merchant) setTitle((atual) => (atual.trim() ? atual : s.merchant!));
+    if (s.items.length > 0) {
+      setLinhas(s.items.map((i) => ({ chave: proxima++, nome: i.name, valor: formatMoneyInput(i.amountMinor, currency) })));
+      setAjustes(
+        s.adjustments.map((a) => ({
+          chave: proxima++,
+          nome: a.name,
+          valor: formatMoneyInput(Math.abs(a.amountMinor), currency),
+          desconto: a.amountMinor < 0,
+        })),
+      );
+    }
+  }
+
   function servico() {
     const dez = Math.round(subtotal / 10);
     const decimals = CURRENCIES.find((c) => c.code === currency)?.decimals ?? 2;
@@ -95,6 +114,7 @@ export function LiveNewPage({ me }: { me: Me }) {
 
       <form className="formulario" onSubmit={enviar} noValidate>
         <p className="texto-2">{t.aoVivo.intro}</p>
+        <ScanButton rotulo={t.leitura.botaoConta} moeda={currency} aoLer={preencher} />
         {create.isError && <p className="aviso" role="alert">{mensagemDe(create.error)}</p>}
 
         <div className="pilha">

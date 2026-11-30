@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { categoryOf } from "../../shared/categories";
 import { toCsv } from "../../shared/csv";
 import { currencyOf } from "../../shared/money";
+import type { ReceiptSuggestion } from "../../shared/receipt";
 import type { GroupTotals } from "../../shared/schemas";
 import { requireUser } from "../auth/middleware";
 import { expenses, groups, shares, users } from "../db/schema";
@@ -11,6 +12,7 @@ import { fail, type AppEnv, type Ctx } from "../lib/http";
 import { newId, now } from "../lib/ids";
 import { expensesWithShares, isMember, memberIds, peopleByIds } from "../lib/ledger";
 import { areFriends } from "../lib/people";
+import { readReceipt } from "../lib/receipt-reader";
 import { loadVisible } from "./expenses";
 
 export const extraRoutes = new Hono<AppEnv>();
@@ -204,6 +206,25 @@ extraRoutes.delete("/expenses/:id/receipt", requireUser, async (c) => {
     await c.var.db.update(expenses).set({ receiptKey: null, updatedAt: now() }).where(eq(expenses.id, expense.id));
   }
   return c.json({ ok: true });
+});
+
+/* ---------- Leitura automática de recibo ---------- */
+
+/**
+ * Recebe a foto e devolve uma sugestão (estabelecimento, data, total, itens). Nada é
+ * gravado: quem decide o que entra na despesa é a pessoa, na tela seguinte.
+ */
+extraRoutes.post("/receipts/scan", requireUser, async (c) => {
+  const type = (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+  if (!/^image\/(jpeg|png|webp)$/.test(type)) fail("invalid", "Envie uma foto do recibo (JPEG, PNG ou WebP).");
+  if (Number(c.req.header("content-length") ?? 0) > MAX_RECEIPT_BYTES) fail("invalid", "A foto é grande demais. O limite é 5 MB.");
+  const bytes = await c.req.arrayBuffer();
+  if (bytes.byteLength === 0) fail("invalid", "A foto chegou vazia.");
+  if (bytes.byteLength > MAX_RECEIPT_BYTES) fail("invalid", "A foto é grande demais. O limite é 5 MB.");
+  const asked = c.req.query("currency") ?? "";
+  const currency = currencyOf(asked) ? asked : c.var.user.defaultCurrency;
+  const suggestion: ReceiptSuggestion = await readReceipt(c.env, bytes, type, currency);
+  return c.json({ suggestion });
 });
 
 /* ---------- Lembrete dentro do app ---------- */

@@ -20,6 +20,7 @@ const STATUS: Record<ApiErrorCode, ContentfulStatusCode> = {
   conflict: 409,
   gone: 410,
   locked: 423,
+  unavailable: 503,
   internal: 500,
 };
 

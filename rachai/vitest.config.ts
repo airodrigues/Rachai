@@ -13,6 +13,9 @@ export default defineConfig({
             TEST_MIGRATIONS: migrations,
             SETUP_TOKEN: "test-setup-token",
             PBKDF2_ITERS: "1000",
+            // resposta fixa no lugar do modelo de visão, para testar a rota sem rede
+            TEST_RECEIPT_REPLY:
+              '```json\n{"merchant":"Padaria Central","date":"28/11/2026","total":25.5,"items":[{"name":"Pão","amount":10},{"name":"Café","amount":15.5}],"adjustments":[]}\n```',
           },
         },
       };

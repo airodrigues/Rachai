@@ -9,12 +9,13 @@ import { computeSplit, SPLIT_TYPES, validatePaid, type SplitInput, type SplitTyp
 import { ApiError, mensagemDe } from "../api";
 import { hojeISO } from "../format";
 import { guardarParaDepois } from "../offline";
-import { useExpense, useGroup, useGroupAction, useGroups, usePeople, useSaveExpense } from "../queries";
+import { useExpense, useGroup, useGroupAction, useGroups, usePeople, useRefreshLedger, useSaveExpense } from "../queries";
 import { t } from "../strings";
 import { Avatar, EmptyState, Loading, useToast } from "../ui/bits";
 import { Button, IconButton } from "../ui/Button";
 import { Field, SelectField } from "../ui/Field";
 import { MoneyField } from "../ui/ledger";
+import { ScanButton } from "../ui/Receipt";
 
 /** Carrega o que o formulário precisa e só então o monta, já com os valores iniciais. */
 export function ExpenseFormPage({ me }: { me: Me }) {
@@ -111,6 +112,10 @@ function ExpenseForm({
   const group = useGroup(groupId);
   const groupAction = useGroupAction(groupId);
   const [guardarPadrao, setGuardarPadrao] = useState(false);
+  // foto lida nesta tela: depois de salvar, ela é anexada à despesa como recibo
+  const [fotoLida, setFotoLida] = useState<Blob | null>(null);
+  const [leituras, setLeituras] = useState(0);
+  const atualizar = useRefreshLedger();
   const [padraoAplicado, setPadraoAplicado] = useState<string | null>(null);
   const participantes: Person[] = useMemo(() => {
     if (groupId) return group.data?.members ?? [];
@@ -316,6 +321,17 @@ function ExpenseForm({
     save.mutate(body, {
       onSuccess: (res) => {
         avisar(t.despesa.salva);
+        if (fotoLida && !expense) {
+          void fetch(`/api/expenses/${res.expense.id}/receipt`, {
+            method: "PUT",
+            headers: { "content-type": fotoLida.type || "image/jpeg" },
+            body: fotoLida,
+            credentials: "same-origin",
+          })
+            // a despesa já está salva; quando a foto termina de subir, as telas passam a mostrá-la
+            .then(() => atualizar())
+            .catch(() => undefined);
+        }
         if (groupId && guardarPadrao && group.data) {
           groupAction.mutate({ tipo: "editar", body: { defaultSplit: split, version: group.data.version } });
         }
@@ -357,6 +373,25 @@ function ExpenseForm({
           <p className="aviso" role="alert">{mensagemDe(save.error)}</p>
         )}
 
+        {!editando && (
+          <ScanButton
+            rotulo={t.leitura.botao}
+            moeda={currency}
+            soTotal
+            aoLer={(s, foto) => {
+              // setter funcional: o que a pessoa digitou enquanto a leitura corria não é apagado
+              if (s.merchant) setDescription((atual) => (atual.trim() ? atual : s.merchant!));
+              if (s.totalMinor) {
+                setCost(s.totalMinor);
+                // o campo de valor guarda o próprio texto: trocar a chave o remonta com o valor lido
+                setLeituras((n) => n + 1);
+              }
+              if (s.date) setDate(s.date);
+              setFotoLida(foto);
+            }}
+          />
+        )}
+
         <div className="pilha">
           <Field
             rotulo={t.despesa.descricao}
@@ -366,7 +401,7 @@ function ExpenseForm({
             maxLength={120}
             autoFocus={!editando}
           />
-          <MoneyField key={currency} rotulo={t.despesa.valor} moeda={currency} valorMinor={cost} aoMudar={setCost} grande />
+          <MoneyField key={`${currency}-${leituras}`} rotulo={t.despesa.valor} moeda={currency} valorMinor={cost} aoMudar={setCost} grande />
           <div className="formulario__duplo">
             <SelectField rotulo={t.despesa.moeda} value={currency} onChange={(e) => setCurrency(e.target.value)}>
               {CURRENCIES.map((c) => (

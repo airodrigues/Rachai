@@ -95,6 +95,7 @@ export type ApiErrorCode =
   | "conflict"
   | "gone"
   | "locked"
+  | "unavailable"
   | "internal";
 
 /* ---------- Grupos, despesas e saldos ---------- */

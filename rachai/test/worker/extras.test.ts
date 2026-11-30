@@ -203,3 +203,35 @@ describe("lembrete no app", () => {
     expect((await call("POST", "/api/friends/" + bia.id + "/remind", { cookie: duda.cookie })).status).toBe(404);
   });
 });
+
+describe("leitura de recibo", () => {
+  const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+
+  it("devolve a sugestão conferida, sem gravar nada", async () => {
+    const antes = await env.DB.prepare("SELECT COUNT(*) AS n FROM expenses").first<{ n: number }>();
+    const res = await bruto("POST", "/api/receipts/scan", ale.cookie, { body: jpg, type: "image/jpeg" });
+    expect(res.status).toBe(200);
+    const { suggestion } = (await res.json()) as any;
+    expect(suggestion).toEqual({
+      merchant: "Padaria Central",
+      date: "2026-11-28",
+      totalMinor: 2550,
+      items: [
+        { name: "Pão", amountMinor: 1000 },
+        { name: "Café", amountMinor: 1550 },
+      ],
+      adjustments: [],
+      warnings: [],
+    });
+    const depois = await env.DB.prepare("SELECT COUNT(*) AS n FROM expenses").first<{ n: number }>();
+    expect(depois!.n).toBe(antes!.n);
+  });
+
+  it("exige sessão e recusa o que não é foto", async () => {
+    const semSessao = await exports.default.fetch(new Request(ORIGIN + "/api/receipts/scan", { method: "POST", headers: { "content-type": "image/jpeg", origin: ORIGIN }, body: jpg }));
+    expect(semSessao.status).toBe(401);
+    expect((await bruto("POST", "/api/receipts/scan", ale.cookie, { body: "texto", type: "text/plain" })).status).toBe(400);
+    expect((await bruto("POST", "/api/receipts/scan", ale.cookie, { body: new Uint8Array(0), type: "image/png" })).status).toBe(400);
+    expect((await bruto("POST", "/api/receipts/scan", ale.cookie, { body: new Uint8Array(5 * 1024 * 1024 + 1), type: "image/jpeg" })).status).toBe(400);
+  });
+});

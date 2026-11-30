@@ -18,6 +18,7 @@ import type {
   Person,
 } from "../shared/schemas";
 import type { CreateLiveInput, LiveState } from "../shared/live";
+import type { ReceiptSuggestion } from "../shared/receipt";
 import { api, ApiError } from "./api";
 
 export const chaves = {
@@ -470,5 +471,29 @@ export function useUpdatePerson(personId: string) {
     mutationFn: (body: { name?: string; phone?: string | null }) =>
       api<{ person: Person }>(`/people/${personId}`, { method: "PATCH", body }),
     onSuccess: refresh,
+  });
+}
+
+/** Manda a foto do recibo para leitura e devolve a sugestão. Nada é gravado. */
+export function useScanReceipt() {
+  return useMutation({
+    mutationFn: async (a: { blob: Blob; currency: string }): Promise<ReceiptSuggestion> => {
+      let res: Response;
+      try {
+        res = await fetch(`/api/receipts/scan?currency=${encodeURIComponent(a.currency)}`, {
+          method: "POST",
+          headers: { "content-type": a.blob.type || "image/jpeg" },
+          body: a.blob,
+          credentials: "same-origin",
+        });
+      } catch {
+        throw new ApiError(0, "network", "Sem conexão. A leitura de recibo precisa de internet.");
+      }
+      const data = (await res.json().catch(() => null)) as { suggestion?: ReceiptSuggestion; error?: string; message?: string } | null;
+      if (!res.ok || !data?.suggestion) {
+        throw new ApiError(res.status, (data?.error as never) ?? "internal", data?.message ?? "Algo deu errado. Tente de novo.");
+      }
+      return data.suggestion;
+    },
   });
 }
