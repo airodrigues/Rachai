@@ -12,6 +12,8 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { ApiError } from "./api";
 import { App } from "./App";
+// importado cedo: o navegador avisa que dá para instalar antes de a tela existir
+import "./instalar";
 import { manterCache, restaurarCache } from "./offline";
 import { aplicarTema, lerTema } from "./tema";
 import { UpdatePrompt } from "./pwa";

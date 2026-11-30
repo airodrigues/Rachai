@@ -5,6 +5,7 @@ import { formatMoney } from "../../shared/money";
 import type { Money } from "../../shared/schemas";
 import { mensagemDe } from "../api";
 import { textoSaldo } from "../format";
+import { InstallCard } from "../instalar";
 import { useBalances } from "../queries";
 import { t } from "../strings";
 import { AddPeopleSheet } from "../ui/AddPeopleSheet";
@@ -51,6 +52,8 @@ export function FriendsPage() {
           </Button>
         )}
       </header>
+
+      <InstallCard />
 
       {balances.isPending ? (
         <Loading />

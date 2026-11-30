@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { formatPhone } from "../../shared/phone";
 import { PASSWORD_MIN, type Me } from "../../shared/schemas";
 import { mensagemDe } from "../api";
+import { InstallButton, useModoInstalar } from "../instalar";
 import { useChangePassword, useLogout, useUpdateMe } from "../queries";
 import { MOEDAS, t } from "../strings";
 import { useTema, type Tema } from "../tema";
@@ -19,6 +20,7 @@ export function AccountPage({ me }: { me: Me }) {
   const [currency, setCurrency] = useState(me.defaultCurrency);
   const [trocando, setTrocando] = useState(false);
   const [tema, escolherTema] = useTema();
+  const modoInstalar = useModoInstalar();
   const mudou = name.trim() !== me.name || currency !== me.defaultCurrency;
 
   function salvar(e: FormEvent) {
@@ -76,6 +78,16 @@ export function AccountPage({ me }: { me: Me }) {
         </div>
         <p className="pequeno texto-2">{t.conta.aparenciaAjuda}</p>
       </div>
+
+      {modoInstalar !== "instalado" && (
+        <div className="pagina__bloco secao">
+          <h3>{t.conta.instalarTitulo}</h3>
+          <p className="pequeno texto-2">{t.conta.instalarAjuda}</p>
+          <div className="linha-acoes">
+            <InstallButton variante="contorno" />
+          </div>
+        </div>
+      )}
 
       <div className="pagina__bloco linha-acoes">
         <Button variante="contorno" icone={<KeyRound />} onClick={() => setTrocando(true)}>

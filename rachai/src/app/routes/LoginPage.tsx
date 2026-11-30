@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Navigate } from "react-router";
 import { normalizePhone } from "../../shared/phone";
 import { mensagemDe } from "../api";
+import { InstallButton } from "../instalar";
 import { useLogin, useSetupStatus } from "../queries";
 import { t } from "../strings";
 import { Loading } from "../ui/bits";
@@ -51,6 +52,7 @@ export function LoginPage() {
           <p>{t.entrar.primeiraVez}</p>
           <p>{t.entrar.esqueci}</p>
         </div>
+        <InstallButton variante="quieto" largo />
       </form>
     </EntryLayout>
   );
