@@ -24,7 +24,11 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveSplit"] }],
   "vars": {
-    "PBKDF2_ITERS": "100000"
+    // Custo da senha. No plano gratuito do Workers cada requisição tem 10 ms de CPU, e 100 mil
+    // iterações levam perto de 17 ms num computador rápido: o login estouraria o limite.
+    // 20 mil cabem (cerca de 3,5 ms, e a troca de senha faz duas contas). No plano pago, suba
+    // para 100000, que é o teto do runtime; as senhas antigas são regravadas no próximo login.
+    "PBKDF2_ITERS": "20000"
   }
   // No deploy, acrescentar:
   // "routes": [{ "pattern": "rachai.maonarodaweb.com.br", "custom_domain": true }]

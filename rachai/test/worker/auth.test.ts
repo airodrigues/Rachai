@@ -167,3 +167,26 @@ describe("bloqueio com tentativas em paralelo", () => {
     await db().prepare("UPDATE users SET failed_logins = 0, locked_until = NULL").run();
   });
 });
+
+describe("custo da senha muda sem ninguém perder o acesso", () => {
+  it("senha gravada com outro número de iterações entra e é regravada com o atual", async () => {
+    const { hashPassword } = await import("../../src/worker/auth/password");
+    const antiga = await hashPassword(OWNER.password, 300);
+    await db()
+      .prepare("UPDATE users SET password_hash = ?, password_salt = ?, password_iters = ?, failed_logins = 0, locked_until = NULL WHERE is_owner = 1")
+      .bind(antiga.hash, antiga.salt, antiga.iters)
+      .run();
+
+    const entra = await call("POST", "/api/auth/login", { body: { phone: OWNER.phone, password: OWNER.password } });
+    expect(entra.status).toBe(200);
+    const linha = await db().prepare("SELECT password_iters AS n, password_hash AS h FROM users WHERE is_owner = 1").first<{ n: number; h: string }>();
+    expect(linha!.n).toBe(1000);
+    expect(linha!.h).not.toBe(antiga.hash);
+
+    const deNovo = await call("POST", "/api/auth/login", { body: { phone: OWNER.phone, password: OWNER.password } });
+    expect(deNovo.status).toBe(200);
+    const errada = await call("POST", "/api/auth/login", { body: { phone: OWNER.phone, password: "outra-senha" } });
+    expect(errada.status).toBe(401);
+    await db().prepare("UPDATE users SET failed_logins = 0, locked_until = NULL").run();
+  });
+});

@@ -2,7 +2,8 @@ import { fromHex, safeEqual, toHex } from "../lib/ids";
 
 /** O runtime do Workers recusa PBKDF2 acima de 100 mil iterações. */
 export const PBKDF2_MAX_ITERS = 100_000;
-const DEFAULT_ITERS = 100_000;
+/** Sem configuração, vale o que cabe no plano gratuito do Workers (10 ms de CPU por requisição). */
+const DEFAULT_ITERS = 20_000;
 
 export type PasswordRecord = { hash: string; salt: string; iters: number };
 

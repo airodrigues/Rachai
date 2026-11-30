@@ -58,7 +58,7 @@ Nada disto foi executado; são os passos para quando você quiser publicar em `r
 5. Abra o endereço, crie a sua conta com o código de instalação e convide as pessoas.
 6. Depois de criar a sua conta, apague o código: `npx wrangler secret delete SETUP_TOKEN`. Enquanto ele existir, quem o descobrir pode trocar a senha do dono. Recoloque só se precisar recuperar o acesso.
 
-**Senha e limite de CPU.** A senha é protegida com PBKDF2 de 100 mil iterações (`PBKDF2_ITERS` no `wrangler.jsonc`). No desenvolvimento local o limite de CPU do Workers não é aplicado, então isso só se confirma publicado: se o login falhar por tempo de CPU no plano gratuito, reduza `PBKDF2_ITERS` e publique de novo (as senhas já criadas continuam valendo, porque cada uma guarda o número de iterações usado).
+**Senha e limite de CPU.** A senha é protegida com PBKDF2. O número de iterações fica em `PBKDF2_ITERS` no `wrangler.jsonc` e está em 20 mil, calibrado para o plano gratuito do Workers, que dá 10 ms de CPU por requisição: medido neste computador, 20 mil iterações levam cerca de 3,5 ms e 100 mil levam cerca de 17 ms. O limite não é aplicado no desenvolvimento local, então a confirmação só vem com o app publicado: se o login responder "Worker exceeded resource limits" (erro 1102), reduza o valor e publique de novo. No plano pago, suba para `100000`. Em qualquer mudança ninguém perde o acesso: cada senha guarda as iterações com que foi gravada e é regravada com o valor novo no próximo login.
 
 Se você esquecer a senha do dono, há uma saída de emergência: `POST /api/setup/recover` com `{ "token": "<SETUP_TOKEN>", "password": "<senha nova>" }`.
 

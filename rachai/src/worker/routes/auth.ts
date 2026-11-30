@@ -54,7 +54,19 @@ authRoutes.post("/login", async (c) => {
   });
   if (!ok) fail("unauthorized", BAD_CREDENTIALS);
 
-  await c.var.db.update(users).set({ failedLogins: 0, lockedUntil: null }).where(eq(users.id, user.id));
+  // Se o custo configurado mudou desde que esta senha foi gravada (por exemplo, ao passar para
+  // o plano pago e subir PBKDF2_ITERS), este é o único momento em que dá para regravar: a senha
+  // em texto só existe aqui, durante o login.
+  const wanted = itersFromEnv(c.env);
+  const rehash = user.passwordIters !== wanted ? await hashPassword(body.password, wanted) : null;
+  await c.var.db
+    .update(users)
+    .set({
+      failedLogins: 0,
+      lockedUntil: null,
+      ...(rehash ? { passwordHash: rehash.hash, passwordSalt: rehash.salt, passwordIters: rehash.iters } : {}),
+    })
+    .where(eq(users.id, user.id));
   await createSession(c, user.id);
   return c.json({ user: toMe(user) });
 });
