@@ -1,0 +1,12 @@
+# material de análise e ferramentas de terceiros (não fazem parte do app)
+*.apk
+rea/
+tools/
+analysis/
+
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+*.log
+.DS_Store
