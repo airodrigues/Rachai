@@ -1,8 +1,8 @@
-import { and, eq, isNull, ne, or } from "drizzle-orm";
+import { and, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { inviteMessage, whatsappLink } from "../../shared/invite-text";
 import { normalizePhone } from "../../shared/phone";
-import { addPersonSchema, type InviteKind, type InviteLink, type Person } from "../../shared/schemas";
+import { addPersonSchema, updatePersonSchema, type InviteKind, type InviteLink, type Person } from "../../shared/schemas";
 import { requireUser } from "../auth/middleware";
 import { friendships, invites, users } from "../db/schema";
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
@@ -132,4 +132,49 @@ peopleRoutes.post("/:id/invite", async (c) => {
   const url = `${new URL(c.req.url).origin}/convite/${token}`;
   const link: InviteLink = { url, whatsappUrl: whatsappLink(target.phone, inviteMessage(kind, me.name, url)), kind };
   return c.json(link);
+});
+
+/**
+ * Corrige o nome ou o celular de alguém que ainda não criou a conta (número digitado
+ * errado, celular que só se soube depois). Vale para quem adicionou a pessoa e para o
+ * dono; depois que a conta existe, só a própria pessoa mexe nos seus dados.
+ */
+peopleRoutes.patch("/:id", async (c) => {
+  const me = c.var.user;
+  const target = (await c.var.db.select().from(users).where(eq(users.id, c.req.param("id"))).limit(1))[0];
+  if (!target || target.id === me.id || !(await areFriends(c.var.db, me.id, target.id))) fail("not_found", "Pessoa não encontrada.");
+  if (target.registrationStatus === "confirmed") fail("forbidden", "Esta pessoa já tem conta: só ela altera os próprios dados.");
+  if (!me.isOwner && target.createdBy !== me.id) fail("forbidden", "Só quem adicionou esta pessoa pode corrigir os dados dela.");
+
+  const body = await readBody(c, updatePersonSchema);
+  let phone: string | null | undefined = undefined;
+  if (body.phone !== undefined) {
+    if (body.phone === null || body.phone.trim() === "") {
+      phone = null;
+    } else {
+      phone = normalizePhone(body.phone);
+      if (!phone) fail("invalid", "Celular inválido.", { field: "phone" });
+      const taken = (await c.var.db.select({ id: users.id }).from(users).where(eq(users.phone, phone)).limit(1))[0];
+      if (taken && taken.id !== target.id) fail("conflict", "Este celular já é de outra pessoa no Rachaí.", { field: "phone" });
+    }
+  }
+  const t = now();
+  const updated = await c.var.db
+    .update(users)
+    .set({
+      ...(body.name !== undefined ? { name: body.name } : {}),
+      ...(phone !== undefined ? { phone } : {}),
+      updatedAt: t,
+      version: sql`${users.version} + 1`,
+    })
+    .where(eq(users.id, target.id))
+    .returning();
+  // número trocado: convite antigo, mandado para o número anterior, deixa de valer
+  if (phone !== undefined && phone !== target.phone) {
+    await c.var.db
+      .update(invites)
+      .set({ usedAt: t })
+      .where(and(eq(invites.userId, target.id), isNull(invites.usedAt)));
+  }
+  return c.json({ person: toPerson(updated[0]!) });
 });

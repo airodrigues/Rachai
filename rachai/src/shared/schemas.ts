@@ -48,6 +48,10 @@ export const addPersonSchema = z.object({
   phone: z.string().optional().nullable(),
 });
 
+export const updatePersonSchema = z
+  .object({ name: nameSchema.optional(), phone: z.string().nullable().optional() })
+  .refine((v) => v.name !== undefined || v.phone !== undefined);
+
 export const acceptInviteSchema = z.object({
   password: passwordSchema,
   name: nameSchema.optional(),

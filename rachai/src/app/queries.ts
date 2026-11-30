@@ -45,13 +45,20 @@ export function useRefreshLedger() {
 
 /** Quem está logado; `null` quando não há sessão. */
 export function useMe() {
+  const qc = useQueryClient();
   return useQuery({
     queryKey: chaves.me,
     queryFn: async (): Promise<Me | null> => {
       try {
         return (await api<{ user: Me }>("/me")).user;
       } catch (err) {
-        if (err instanceof ApiError && err.status === 401) return null;
+        if (err instanceof ApiError && err.status === 401) {
+          // sessão acabou (venceu, ou a senha foi trocada): o que estava guardado no aparelho
+          // era dessa sessão e não pode continuar aparecendo
+          void import("./offline").then((m) => m.limparDadosLocais());
+          qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" && q.queryKey[0] !== "setup" });
+          return null;
+        }
         throw err;
       }
     },
@@ -451,4 +458,13 @@ export function useReceiptAction(expenseId: string) {
 
 export function useRemind(friendId: string) {
   return useMutation({ mutationFn: () => api<{ ok: true }>(`/friends/${friendId}/remind`, { method: "POST" }) });
+}
+
+export function useUpdatePerson(personId: string) {
+  const refresh = useRefreshLedger();
+  return useMutation({
+    mutationFn: (body: { name?: string; phone?: string | null }) =>
+      api<{ person: Person }>(`/people/${personId}`, { method: "PATCH", body }),
+    onSuccess: refresh,
+  });
 }

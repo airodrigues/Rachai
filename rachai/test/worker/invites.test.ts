@@ -186,3 +186,34 @@ describe("convite não pode ser gerado por quem só virou amigo", () => {
     expect(legitimo.status).toBe(200);
   });
 });
+
+describe("corrigir os dados de quem ainda não tem conta", () => {
+  it("quem adicionou corrige nome e celular; convite mandado ao número antigo deixa de valer", async () => {
+    const owner = await ownerCookie();
+    const p = (await call("POST", "/api/people", { cookie: owner, body: { name: "Vo", phone: "11987650030" } })).body.person;
+    const inv = await call("POST", "/api/people/" + p.id + "/invite", { cookie: owner });
+    const token = tokenOf(inv.body.url);
+
+    const ok = await call("PATCH", "/api/people/" + p.id, { cookie: owner, body: { name: "Vó Nena", phone: "(11) 98765-0031" } });
+    expect(ok.status).toBe(200);
+    expect(ok.body.person).toMatchObject({ id: p.id, name: "Vó Nena", phone: "+5511987650031" });
+    expect((await call("GET", "/api/invites/" + token)).status).toBe(410);
+
+    const semFone = await call("PATCH", "/api/people/" + p.id, { cookie: owner, body: { phone: null } });
+    expect(semFone.body.person.phone).toBeNull();
+  });
+
+  it("recusa celular de outra pessoa, celular inválido, quem não adicionou e conta já ativa", async () => {
+    const owner = await ownerCookie();
+    const a = (await call("POST", "/api/people", { cookie: owner, body: { name: "Rui", phone: "11987650032" } })).body.person;
+    const b = (await call("POST", "/api/people", { cookie: owner, body: { name: "Sol", phone: "11987650033" } })).body.person;
+    expect((await call("PATCH", "/api/people/" + a.id, { cookie: owner, body: { phone: "11987650033" } })).status).toBe(409);
+    expect((await call("PATCH", "/api/people/" + a.id, { cookie: owner, body: { phone: "123" } })).status).toBe(400);
+    expect((await call("PATCH", "/api/people/" + a.id, { cookie: owner, body: {} })).status).toBe(400);
+
+    const tom = await addAndJoin(owner, { name: "Tom", phone: "11987650034" });
+    await call("POST", "/api/people", { cookie: tom.cookie, body: { name: "Sol", phone: "11987650033" } });
+    expect((await call("PATCH", "/api/people/" + b.id, { cookie: tom.cookie, body: { name: "Solange" } })).status).toBe(403);
+    expect((await call("PATCH", "/api/people/" + tom.id, { cookie: owner, body: { name: "Tomás" } })).status).toBe(403);
+  });
+});

@@ -160,6 +160,13 @@ extraRoutes.get("/groups/:id/totals", requireUser, async (c) => {
 
 /* ---------- Foto do recibo ---------- */
 
+/** O bucket do R2 é opcional: sem ele o resto do app funciona e só a foto do recibo fica indisponível. */
+function receipts(c: Ctx): R2Bucket {
+  const bucket = (c.env as Partial<Env>).RECEIPTS;
+  if (!bucket) fail("invalid", "A foto de recibo não está disponível nesta instalação (falta ativar o armazenamento R2).");
+  return bucket;
+}
+
 extraRoutes.put("/expenses/:id/receipt", requireUser, async (c) => {
   const { expense } = await loadVisible(c, c.req.param("id"));
   if (expense.deletedAt !== null) fail("gone", "Esta despesa foi excluída.");
@@ -171,15 +178,15 @@ extraRoutes.put("/expenses/:id/receipt", requireUser, async (c) => {
   if (bytes.byteLength > MAX_RECEIPT_BYTES) fail("invalid", "A foto é grande demais. O limite é 5 MB.");
 
   const key = `recibos/${expense.id}/${newId()}`;
-  await c.env.RECEIPTS.put(key, bytes, { httpMetadata: { contentType: type } });
+  await receipts(c).put(key, bytes, { httpMetadata: { contentType: type } });
   await c.var.db.update(expenses).set({ receiptKey: key, updatedAt: now() }).where(eq(expenses.id, expense.id));
-  if (expense.receiptKey) await c.env.RECEIPTS.delete(expense.receiptKey);
+  if (expense.receiptKey) await receipts(c).delete(expense.receiptKey);
   return c.json({ ok: true });
 });
 
 extraRoutes.get("/expenses/:id/receipt", requireUser, async (c) => {
   const { expense } = await loadVisible(c, c.req.param("id"));
-  const object = expense.receiptKey ? await c.env.RECEIPTS.get(expense.receiptKey) : null;
+  const object = expense.receiptKey ? await receipts(c).get(expense.receiptKey) : null;
   if (!object) fail("not_found", "Esta despesa não tem recibo.");
   return new Response(object.body, {
     headers: {
@@ -193,7 +200,7 @@ extraRoutes.get("/expenses/:id/receipt", requireUser, async (c) => {
 extraRoutes.delete("/expenses/:id/receipt", requireUser, async (c) => {
   const { expense } = await loadVisible(c, c.req.param("id"));
   if (expense.receiptKey) {
-    await c.env.RECEIPTS.delete(expense.receiptKey);
+    await receipts(c).delete(expense.receiptKey);
     await c.var.db.update(expenses).set({ receiptKey: null, updatedAt: now() }).where(eq(expenses.id, expense.id));
   }
   return c.json({ ok: true });

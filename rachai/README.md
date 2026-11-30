@@ -36,6 +36,7 @@ Em `http://localhost` dá para usar quase tudo no navegador do computador. Preci
 
 Nada disto foi executado; são os passos para quando você quiser publicar em `rachai.maonarodaweb.com.br`.
 
+0. O R2 precisa estar ativado na conta (painel da Cloudflare, menu R2). Em 2026-11-30 ele **não estava** na conta usada neste projeto. Se não quiser ativar, apague a linha `r2_buckets` do `wrangler.jsonc`: tudo funciona, menos a foto do recibo.
 1. Crie o banco e o bucket:
    ```
    npx wrangler d1 create rachai
@@ -56,6 +57,8 @@ Nada disto foi executado; são os passos para quando você quiser publicar em `r
    ```
 5. Abra o endereço, crie a sua conta com o código de instalação e convide as pessoas.
 6. Depois de criar a sua conta, apague o código: `npx wrangler secret delete SETUP_TOKEN`. Enquanto ele existir, quem o descobrir pode trocar a senha do dono. Recoloque só se precisar recuperar o acesso.
+
+**Senha e limite de CPU.** A senha é protegida com PBKDF2 de 100 mil iterações (`PBKDF2_ITERS` no `wrangler.jsonc`). No desenvolvimento local o limite de CPU do Workers não é aplicado, então isso só se confirma publicado: se o login falhar por tempo de CPU no plano gratuito, reduza `PBKDF2_ITERS` e publique de novo (as senhas já criadas continuam valendo, porque cada uma guarda o número de iterações usado).
 
 Se você esquecer a senha do dono, há uma saída de emergência: `POST /api/setup/recover` com `{ "token": "<SETUP_TOKEN>", "password": "<senha nova>" }`.
 

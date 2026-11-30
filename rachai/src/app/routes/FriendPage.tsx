@@ -1,17 +1,18 @@
 import { ArrowLeft, BellRing, Copy, Download, HandCoins, MessageCircle, Plus, Radio, ReceiptText } from "lucide-react";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { whatsappLink } from "../../shared/invite-text";
 import { formatMoney } from "../../shared/money";
-import { formatPhone } from "../../shared/phone";
-import type { InviteLink, Me, Money } from "../../shared/schemas";
+import { formatPhone, formatPhoneInput, normalizePhone } from "../../shared/phone";
+import type { InviteLink, Me, Money, Person } from "../../shared/schemas";
 import { reminderText } from "../../shared/whatsapp";
 import { mensagemDe } from "../api";
 import { hojeISO, primeiroNome, textoSaldo } from "../format";
-import { useExpenses, useFriend, useInvitePerson, useRemind, useSettleAll } from "../queries";
+import { useExpenses, useFriend, useInvitePerson, useRemind, useSettleAll, useUpdatePerson } from "../queries";
 import { t } from "../strings";
 import { Avatar, EmptyState, Loading, useToast } from "../ui/bits";
 import { Button, classeBotao, IconButton } from "../ui/Button";
+import { Field, PhoneField } from "../ui/Field";
 import { ExpenseRows, Saldos } from "../ui/ledger";
 import { SettleSheet, type AcertoSugerido } from "../ui/SettleSheet";
 import { Sheet } from "../ui/Sheet";
@@ -47,6 +48,7 @@ export function FriendPage({ me }: { me: Me }) {
   const avisar = useToast();
   const [acertando, setAcertando] = useState(false);
   const [convite, setConvite] = useState<InviteLink | null>(null);
+  const [editando, setEditando] = useState(false);
 
   if (friend.isPending) return <Loading />;
   if (friend.isError) {
@@ -189,6 +191,11 @@ export function FriendPage({ me }: { me: Me }) {
             {t.aviso.botao}
           </Button>
         )}
+        {person.registrationStatus !== "confirmed" && (
+          <Button variante="quieto" pequeno onClick={() => setEditando(true)}>
+            {t.amigo.editar}
+          </Button>
+        )}
         <a className={classeBotao({ variante: "quieto", pequeno: true })} href={`/api/friends/${person.id}/export.csv`} download>
           <span className="botao__icone" aria-hidden="true">
             <Download />
@@ -223,6 +230,8 @@ export function FriendPage({ me }: { me: Me }) {
         moedaPadrao={me.defaultCurrency}
       />
 
+      <EditPersonSheet key={`${person.id}-${person.name}-${person.phone}`} aberta={editando} aoFechar={() => setEditando(false)} person={person} />
+
       <Sheet aberta={convite !== null} aoFechar={() => setConvite(null)} titulo={t.amigos.conviteTitulo(person.name)}>
         {convite && (
           <div className="pilha pilha--folgada">
@@ -247,5 +256,46 @@ export function FriendPage({ me }: { me: Me }) {
         )}
       </Sheet>
     </>
+  );
+}
+
+function EditPersonSheet({ aberta, aoFechar, person }: { aberta: boolean; aoFechar: () => void; person: Person }) {
+  const update = useUpdatePerson(person.id);
+  const avisar = useToast();
+  const [name, setName] = useState(person.name);
+  const [phone, setPhone] = useState(person.phone ? formatPhoneInput(person.phone.replace(/^\+55/, "")) : "");
+  const [erroFone, setErroFone] = useState<string | null>(null);
+
+  function enviar(e: FormEvent) {
+    e.preventDefault();
+    if (phone.trim() && !normalizePhone(phone)) {
+      setErroFone(t.campos.celularInvalido);
+      return;
+    }
+    setErroFone(null);
+    update.mutate(
+      { name, phone: phone.trim() || null },
+      {
+        onSuccess: () => {
+          avisar(t.app.salvo);
+          aoFechar();
+        },
+      },
+    );
+  }
+
+  return (
+    <Sheet aberta={aberta} aoFechar={aoFechar} titulo={t.amigo.editarTitulo}>
+      <form className="pilha pilha--folgada" onSubmit={enviar} noValidate>
+        {update.isError && <p className="aviso" role="alert">{mensagemDe(update.error)}</p>}
+        <div className="pilha">
+          <Field rotulo={t.campos.nome} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
+          <PhoneField rotulo={t.amigos.celularOpcional} valor={phone} aoMudar={setPhone} erro={erroFone} />
+        </div>
+        <Button type="submit" largo ocupado={update.isPending} disabled={!name.trim()}>
+          {t.app.salvar}
+        </Button>
+      </form>
+    </Sheet>
   );
 }

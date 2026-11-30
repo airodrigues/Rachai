@@ -141,6 +141,8 @@ export const t = {
     voltar: "Voltar",
     novaDespesa: "Nova despesa",
     acertar: "Acertar",
+    editar: "Corrigir dados",
+    editarTitulo: "Corrigir nome e celular",
     semDespesas: "Vocês ainda não dividiram nada",
     semDespesasTexto: "Lance a primeira despesa com esta pessoa.",
     porContexto: "Onde está esse saldo",

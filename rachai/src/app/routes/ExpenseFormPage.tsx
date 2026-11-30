@@ -143,6 +143,19 @@ function ExpenseForm({
     }
     return new Set();
   });
+  // Ao editar uma divisão igual de grupo, os membros só chegam depois (consulta do grupo).
+  // Quem é do grupo mas não estava na divisão nem pagou não tem parte gravada, então só dá
+  // para marcá-lo como "de fora" quando a lista de membros estiver carregada.
+  const [dentroSalvo, setDentroSalvo] = useState<Set<string> | null>(() =>
+    inicial?.type === "equal" && expense ? new Set(inicial.userIds) : null,
+  );
+  const idsCarregados = groupId ? !!group.data : true;
+  const chaveIds = ids.join(",");
+  useEffect(() => {
+    if (!dentroSalvo || !idsCarregados || chaveIds === "") return;
+    setFora(new Set(chaveIds.split(",").filter((u) => !dentroSalvo.has(u))));
+    setDentroSalvo(null);
+  }, [dentroSalvo, idsCarregados, chaveIds]);
   const [exact, setExact] = useState<Record<string, number | null>>(() =>
     inicial?.type === "exact"
       ? { ...inicial.amounts }
@@ -156,6 +169,10 @@ function ExpenseForm({
   const [cotas, setCotas] = useState<Record<string, string>>(() =>
     inicial?.type === "shares" ? Object.fromEntries(Object.entries(inicial.shares).map(([k, v]) => [k, centesimosParaTexto(v)])) : {},
   );
+  // Numa divisão nova todo mundo começa com 1 cota. Numa divisão já gravada (da própria despesa
+  // ou do padrão do grupo), quem não aparece nela ficou de fora de propósito: começa com 0,
+  // senão reabrir e salvar colocaria a pessoa na conta sem ninguém perceber.
+  const [cotaPadrao, setCotaPadrao] = useState(inicial?.type === "shares" ? "0" : "1");
   const [ajuste, setAjuste] = useState<Record<string, number | null>>(() =>
     inicial?.type === "adjustment" ? { ...inicial.adjustments } : {},
   );
@@ -171,7 +188,10 @@ function ExpenseForm({
     if (d.type === "equal") setFora(new Set(g.members.map((m) => m.id).filter((u) => !d.userIds.includes(u))));
     if (d.type === "exact") setExact({ ...d.amounts });
     if (d.type === "percent") setPercent(Object.fromEntries(Object.entries(d.percents).map(([k, v]) => [k, centesimosParaTexto(v)])));
-    if (d.type === "shares") setCotas(Object.fromEntries(Object.entries(d.shares).map(([k, v]) => [k, centesimosParaTexto(v)])));
+    if (d.type === "shares") {
+      setCotas(Object.fromEntries(Object.entries(d.shares).map(([k, v]) => [k, centesimosParaTexto(v)])));
+      setCotaPadrao("0");
+    }
     if (d.type === "adjustment") setAjuste({ ...d.adjustments });
   }, [group.data, expense, padraoAplicado]);
 
@@ -202,7 +222,7 @@ function ExpenseForm({
       case "shares": {
         const shares: Record<string, number> = {};
         for (const u of ids) {
-          const v = lerCentesimos(cotas[u] ?? "1");
+          const v = lerCentesimos(cotas[u] ?? cotaPadrao);
           if (v === null) entradaInvalida = true;
           else shares[u] = v;
         }
@@ -513,7 +533,7 @@ function ExpenseForm({
                           className="divisao__entrada"
                           inputMode="decimal"
                           aria-label={`${t.despesa.metodos.shares}: ${p.name}`}
-                          value={cotas[p.id] ?? "1"}
+                          value={cotas[p.id] ?? cotaPadrao}
                           onChange={(e) => setCotas((a) => ({ ...a, [p.id]: e.target.value }))}
                         />
                       )}

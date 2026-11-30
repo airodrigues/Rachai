@@ -1,6 +1,6 @@
 # Rachaí — PWA de divisão de despesas — desenho
 
-Data: 2026-11-30 · Estado: aguardando aprovação
+Data: 2026-11-30. Estado: aprovado pelo dono e implementado (ver seção 11).
 
 Legenda: **[decidido]** = decisão do dono do projeto na conversa. **[proposta]** = escolha minha, com o motivo; pode ser trocada.
 
@@ -141,7 +141,7 @@ Identidade:
 - Convidar gera um link de uso único preso àquele celular, enviado pelo WhatsApp da própria pessoa que convida (`wa.me/<celular>` com o texto pronto). Quem abre o link define a senha; a mesma linha passa a `confirmed` e as `shares` não mudam.
 - Receber o link no WhatsApp daquele número é a prova de posse do celular. Não há código por SMS. **[proposta]** Motivo: SMS exige um serviço pago; o link pelo WhatsApp dá a mesma garantia para uso em família.
 - Login: celular e senha (mínimo de 6 caracteres), com bloqueio temporário após tentativas erradas seguidas.
-- Esqueceu a senha: qualquer pessoa já ligada a ela no app reenvia um link de redefinição pelo WhatsApp.
+- Esqueceu a senha: quem adicionou a pessoa, ou o dono, reenvia um link de redefinição pelo WhatsApp. (Mudou na implementação: o texto aprovado dizia "qualquer pessoa já ligada a ela". Como quem gera o link o vê, isso deixaria qualquer amigo assumir a conta. A mesma restrição vale para o convite.)
 - Adicionar amigo é imediato, sem aceite, como no original.
 - Os celulares são dados pessoais: só entram no banco os contatos que alguém escolheu adicionar, nunca a agenda inteira.
 
@@ -238,3 +238,31 @@ Antes de cada fase, quem constrói inspeciona com o REA as classes do APK ligada
 - Nomes de rotas, colunas e componentes; índices; organização interna de cada pasta.
 - Escolha da biblioteca de gráficos e do leitor de QR.
 - Formato exato do endpoint de sincronização.
+
+## 11. Estado da implementação (2026-11-30)
+
+Código em `rachai/`, planos em `docs/superpowers/plans/`. Nada foi publicado.
+
+**Feito**
+- Conta do dono, login por celular e senha, convite e redefinição por link de WhatsApp, PWA instalável.
+- Amigos (agenda no Chrome do Android, arquivo de contato, digitação; correção de nome e celular de quem ainda não tem conta), placeholders.
+- Grupos, despesas com os cinco métodos de divisão, vários pagadores, moedas, saldos por moeda, acertos, acertar tudo, excluir e restaurar, simplificação de dívidas, divisão padrão do grupo.
+- WhatsApp: vincular e criar grupo, envio de convite, despesa e lembrete. Convite de grupo por link e QR.
+- Comentários, atividade com não lidas, notas do grupo com controle de versão.
+- Divisão ao vivo com Durable Object e WebSocket, fechando em despesa por itens.
+- Recorrência (Cron diário), exportação CSV, totais com gráficos, foto do recibo (R2), lembrete no app.
+- Leitura offline do que já foi visto e fila de despesas lançadas sem conexão.
+
+**Não feito**
+- Push; leitura automática de recibo (OCR); conversão de moeda.
+- Foto de perfil; capa e avatar de grupo.
+- Lembrete antecipado da despesa recorrente; lembretes automáticos do grupo.
+- Fila offline para edição, exclusão e acerto.
+- Bloqueio do app por senha ou biometria.
+- A inspeção do APK antes de cada fase (seção 8) foi feita só no início e para WhatsApp e divisão ao vivo.
+
+**Diferenças em relação ao texto aprovado**
+- Convite e redefinição de senha: só quem adicionou a pessoa, ou o dono (ver seção 7.3).
+- Divisão ao vivo: quem não tem conta entra como placeholder acrescentado por quem criou a sessão, que marca por ela; não há entrada anônima digitando o nome.
+- Recorrência vale só daqui para a frente: ligar a repetição numa despesa antiga não gera o passado.
+- Categorias e moedas são listas fixas no código, não tabelas.
