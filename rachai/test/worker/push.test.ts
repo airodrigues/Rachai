@@ -170,6 +170,17 @@ describe("envio", () => {
     const claims = JSON.parse(atob(headers.authorization!.split("t=")[1]!.split(",")[0]!.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/")));
     expect(claims.aud).toBe("https://fcm.googleapis.com");
     expect(claims.sub).toBe("https://rachai.test");
+    expect(claims.exp).toBeGreaterThan(Date.now() / 1000);
+
+    // a assinatura confere com a chave pública anunciada em `k=`, que é a mesma que o app entrega ao navegador
+    const de64 = (v: string) => Uint8Array.from(atob(v.replace(/-/g, "+").replace(/_/g, "/")), (ch) => ch.charCodeAt(0));
+    const [, token, k] = /^vapid t=([^,]+), k=(.+)$/.exec(headers.authorization!)!;
+    const [cabecalho, corpoJwt, assinatura] = token!.split(".");
+    const chavePublica = await crypto.subtle.importKey("raw", de64(k!), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+    expect(
+      await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, chavePublica, de64(assinatura!), new TextEncoder().encode(`${cabecalho}.${corpoJwt}`)),
+    ).toBe(true);
+    expect(k).toBe((await call("GET", "/api/push/key", { cookie: ale.cookie })).body.publicKey);
 
     const nota = JSON.parse(await decifrar(daBia, init.body as Uint8Array));
     expect(nota).toEqual({

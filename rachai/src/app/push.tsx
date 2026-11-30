@@ -75,12 +75,11 @@ export function usePush() {
   const reler = () => qc.invalidateQueries({ queryKey: ["push-local"] });
 
   const ligar = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (pedido: Promise<NotificationPermission>) => {
+      const permissao = await pedido;
       const publica = chave.data?.publicKey;
       const reg = await registro();
       if (!publica || !reg) throw new Error(t.push.semSuporte);
-      // o pedido de permissão tem de nascer do toque da pessoa: por isso só acontece aqui
-      const permissao = await Notification.requestPermission();
       if (permissao !== "granted") throw new Error(permissao === "denied" ? t.push.bloqueado : t.push.semPermissao);
       const nossa = deBase64Url(publica);
       let sub = await reg.pushManager.getSubscription();
@@ -106,6 +105,21 @@ export function usePush() {
     onSettled: reler,
   });
 
+  /**
+   * Para chamar direto do toque no botão. O pedido de permissão é a primeira
+   * coisa que acontece, sem nenhuma espera antes: o Safari só mostra a
+   * pergunta se ela nascer do gesto da pessoa.
+   */
+  function ligarAgora(opcoes?: { onSuccess?: () => void; onError?: (err: unknown) => void }) {
+    let pedido: Promise<NotificationPermission>;
+    try {
+      pedido = Promise.resolve(Notification.requestPermission());
+    } catch (err) {
+      pedido = Promise.reject(err);
+    }
+    ligar.mutate(pedido, opcoes);
+  }
+
   const testar = useMutation({ mutationFn: () => api<{ sent: number }>("/push/test", { method: "POST" }) });
 
   let estado: EstadoPush;
@@ -116,7 +130,7 @@ export function usePush() {
   else if (local.data.estado === "sem-suporte" && ehIphone() && modoInstalar !== "instalado") estado = "instalar-primeiro";
   else estado = local.data.estado;
 
-  return { estado, ligar, desligar, testar };
+  return { estado, ligar, ligarAgora, desligar, testar };
 }
 
 /**
@@ -153,7 +167,7 @@ export function usePushSync(userId: string) {
 
 /** A seção "Notificações" da Conta. */
 export function PushSection() {
-  const { estado, ligar, desligar, testar } = usePush();
+  const { estado, ligar, ligarAgora, desligar, testar } = usePush();
   const avisar = useToast();
   if (estado === "carregando" || estado === "indisponivel") return null;
   const erro = (err: unknown) => avisar(err instanceof Error && !("status" in err) ? err.message : mensagemDe(err), { erro: true });
@@ -182,7 +196,7 @@ export function PushSection() {
         <>
           <p className="pequeno texto-2">{t.push.convite}</p>
           <div className="linha-acoes">
-            <Button icone={<BellRing />} ocupado={ligar.isPending} onClick={() => ligar.mutate(undefined, { onSuccess: () => avisar(t.push.ligou), onError: erro })}>
+            <Button icone={<BellRing />} ocupado={ligar.isPending} onClick={() => ligarAgora({ onSuccess: () => avisar(t.push.ligou), onError: erro })}>
               {t.push.ligar}
             </Button>
           </div>
@@ -203,7 +217,7 @@ export function PushSection() {
 
 /** Convite na página inicial para ligar as notificações; aparece só onde dá para ligar com um toque. */
 export function PushCard() {
-  const { estado, ligar } = usePush();
+  const { estado, ligar, ligarAgora } = usePush();
   const avisar = useToast();
   const instalando = useFaixaInstalar();
   const [dispensado, setDispensado] = useState(() => {
@@ -237,7 +251,7 @@ export function PushCard() {
             icone={<BellRing />}
             ocupado={ligar.isPending}
             onClick={() =>
-              ligar.mutate(undefined, {
+              ligarAgora({
                 onSuccess: () => avisar(t.push.ligou),
                 onError: (err) => avisar(err instanceof Error && !("status" in err) ? err.message : mensagemDe(err), { erro: true }),
               })

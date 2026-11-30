@@ -30,7 +30,17 @@ pushRoutes.get("/key", requireUser, (c) => c.json({ publicKey: vapidFrom(c.env)?
 pushRoutes.post("/subscribe", requireUser, async (c) => {
   if (!vapidFrom(c.env)) fail("unavailable", "As notificações ainda não foram configuradas neste servidor.");
   const body = await readBody(c, subscribeSchema);
-  if (!allowedEndpoint(body.endpoint)) fail("invalid", "Este navegador usa um serviço de notificação que o Rachaí não conhece.");
+  if (!allowedEndpoint(body.endpoint)) {
+    // fica no log para dar para acrescentar o serviço à lista, se for um navegador legítimo
+    let host = "endereço inválido";
+    try {
+      host = new URL(body.endpoint).hostname;
+    } catch {
+      // mantém o texto padrão
+    }
+    console.warn("serviço de push fora da lista:", host);
+    fail("invalid", "Este navegador usa um serviço de notificação que o Rachaí não conhece.");
+  }
   const db = c.var.db;
   const dono = { userId: c.var.user.id, sessionId: c.var.sessionId, p256dh: body.keys.p256dh, auth: body.keys.auth, createdAt: now() };
   await db
