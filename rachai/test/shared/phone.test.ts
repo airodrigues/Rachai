@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatPhone, maskPhone, normalizePhone, whatsappNumber } from "../../src/shared/phone";
+import { formatPhone, formatPhoneInput, maskPhone, normalizePhone, whatsappNumber } from "../../src/shared/phone";
 
 describe("normalizePhone", () => {
   it.each([
@@ -52,5 +52,28 @@ describe("exibição", () => {
   });
   it("número para wa.me tem só dígitos", () => {
     expect(whatsappNumber("+5511987654321")).toBe("5511987654321");
+  });
+});
+
+describe("formatPhoneInput", () => {
+  it.each([
+    ["", ""],
+    ["1", "(1"],
+    ["11", "(11"],
+    ["119", "(11) 9"],
+    ["119876", "(11) 9876"],
+    ["1198765", "(11) 9876-5"],
+    ["1198765432", "(11) 9876-5432"],
+    ["1132654321", "(11) 3265-4321"],
+    ["11987654321", "(11) 98765-4321"],
+    ["11987654321999", "(11) 98765-4321"],
+    ["(11) 98765-4321", "(11) 98765-4321"],
+    ["+1 415 555", "+1 415 555"],
+  ])("%j vira %j", (entrada, saida) => {
+    expect(formatPhoneInput(entrada)).toBe(saida);
+  });
+
+  it("o que sai formatado continua normalizando para o mesmo número", () => {
+    expect(normalizePhone(formatPhoneInput("11987654321"))).toBe("+5511987654321");
   });
 });

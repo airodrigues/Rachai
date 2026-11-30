@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Rachaí: uma comanda amarela rachada ao meio, sobre azul de caneta -->
+  <rect width="512" height="512" fill="#1d46c2"/>
+  <g fill="#ffe873">
+    <path d="M118 120h126l-22 34 22 34-22 34 22 34-22 34 22 34-22 34 22 34H118z"/>
+    <path d="M278 138h126v272H278l-22-34 22-34-22-34 22-34-22-34 22-34-22-34z"/>
+  </g>
+  <g fill="none" stroke="#14213d" stroke-width="14" stroke-linecap="round">
+    <path d="M150 178h44M150 228h56M150 278h40"/>
+    <path d="M318 196h54M318 246h40M318 296h54"/>
+  </g>
+</svg>

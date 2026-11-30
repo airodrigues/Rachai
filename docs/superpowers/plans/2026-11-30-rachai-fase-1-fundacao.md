@@ -108,16 +108,16 @@
 
 **Consumes:** rotas das tasks 4 e 5.
 
-- [ ] Invocar a skill `frontend-design` antes da primeira tela; gravar a direção em `tokens.css` (cores claro/escuro, tipografia, raios, espaçamentos).
-- [ ] `api.ts`: `api<T>(path, init?)` que lança `ApiError { status, code, message }`; hooks TanStack Query por recurso.
-- [ ] Telas: instalação (só se `needsSetup`), login, aceitar convite, e a casca com quatro áreas (Amigos, Grupos, Atividade, Conta). Abas embaixo no celular, barra lateral a partir de 900 px. Conta: nome, moeda padrão, troca de senha, sair.
-- [ ] Em Amigos: adicionar pessoa (nome e celular) e botão "convidar pelo WhatsApp" que abre `whatsappUrl`. As demais áreas mostram estado vazio.
-- [ ] Conferir no navegador em 375 px e 1280 px, claro e escuro. Commit.
+- [x] Invocar a skill `frontend-design` antes da primeira tela; gravar a direção em `tokens.css` (cores claro/escuro, tipografia, raios, espaçamentos).
+- [x] `api.ts`: `api<T>(path, init?)` que lança `ApiError { status, code, message }`; hooks TanStack Query por recurso.
+- [x] Telas: instalação (só se `needsSetup`), login, aceitar convite, e a casca com quatro áreas (Amigos, Grupos, Atividade, Conta). Abas embaixo no celular, barra lateral a partir de 900 px. Conta: nome, moeda padrão, troca de senha, sair.
+- [x] Em Amigos: adicionar pessoa (nome e celular) e botão "convidar pelo WhatsApp" que abre `whatsappUrl`. As demais áreas mostram estado vazio.
+- [x] Conferir no navegador em 375 px e 1280 px, claro e escuro. Commit.
 
 ### Task 7: PWA
 
 **Files:** `rachai/vite.config.ts`, `rachai/public/*` (ícones gerados a partir de `icon.svg`), `rachai/src/app/pwa.ts`
 
-- [ ] Manifesto: nome `Rachaí`, `display: standalone`, `lang: pt-BR`, `start_url: /`, cores dos tokens, ícones 192, 512 e maskable.
-- [ ] Service worker gerado, com `navigateFallback: /index.html` e `navigateFallbackDenylist: [/^\/api\//]`. Aviso de nova versão com botão de atualizar.
-- [ ] Conferir contra o build (`vite build` + preview do Worker): manifesto válido, service worker ativo, `/api/health` não é interceptado. Commit.
+- [x] Manifesto: nome `Rachaí`, `display: standalone`, `lang: pt-BR`, `start_url: /`, cores dos tokens, ícones 192, 512 e maskable.
+- [x] Service worker gerado, com `navigateFallback: /index.html` e `navigateFallbackDenylist: [/^\/api\//]`. Aviso de nova versão com botão de atualizar.
+- [x] Conferir contra o build (`vite build` + preview do Worker): manifesto válido, service worker ativo, `/api/health` não é interceptado. Commit.

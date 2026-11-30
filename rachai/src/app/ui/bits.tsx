@@ -1,0 +1,110 @@
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { t } from "../strings";
+
+/* ---------- Avatar ---------- */
+
+function iniciais(nome: string): string {
+  const partes = nome.trim().split(/\s+/).filter(Boolean);
+  const a = partes[0]?.[0] ?? "?";
+  const b = partes.length > 1 ? partes[partes.length - 1]![0]! : "";
+  return (a + b).toUpperCase();
+}
+
+/** Cor estável por pessoa, tirada das vias da nota. */
+function tom(seed: string): number {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return h % 4;
+}
+
+export function Avatar({ nome, id, tamanho }: { nome: string; id?: string; tamanho?: "pequeno" | "grande" }) {
+  const n = tom(id ?? nome);
+  const classes = ["avatar", n > 0 && `avatar--${n}`, tamanho && `avatar--${tamanho}`].filter(Boolean).join(" ");
+  return (
+    <span className={classes} aria-hidden="true">
+      {iniciais(nome)}
+    </span>
+  );
+}
+
+/* ---------- Comanda ---------- */
+
+export function Comanda({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={`comanda-sombra ${className ?? ""}`}>
+      <div className="comanda">{children}</div>
+    </div>
+  );
+}
+
+/* ---------- Estado vazio e carregando ---------- */
+
+export function EmptyState({
+  icone,
+  titulo,
+  children,
+  acao,
+}: {
+  icone?: ReactNode;
+  titulo: string;
+  children?: ReactNode;
+  acao?: ReactNode;
+}) {
+  return (
+    <div className="vazio">
+      {icone && <span className="vazio__icone">{icone}</span>}
+      <h2>{titulo}</h2>
+      {children && <p className="texto-2">{children}</p>}
+      {acao}
+    </div>
+  );
+}
+
+export function Loading() {
+  return (
+    <div className="carregando" role="status">
+      <span className="gira" />
+      <span className="so-leitor">{t.app.carregando}</span>
+    </div>
+  );
+}
+
+/* ---------- Avisos rápidos ---------- */
+
+type Torrada = { id: number; texto: string; erro: boolean };
+const ToastContext = createContext<(texto: string, opts?: { erro?: boolean }) => void>(() => {});
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [itens, setItens] = useState<Torrada[]>([]);
+  const seq = useRef(0);
+  const avisar = useCallback((texto: string, opts?: { erro?: boolean }) => {
+    const id = ++seq.current;
+    setItens((atual) => [...atual.slice(-2), { id, texto, erro: !!opts?.erro }]);
+    setTimeout(() => setItens((atual) => atual.filter((x) => x.id !== id)), opts?.erro ? 5000 : 3000);
+  }, []);
+  const valor = useMemo(() => avisar, [avisar]);
+  return (
+    <ToastContext.Provider value={valor}>
+      {children}
+      <div className="torradas" aria-live="polite">
+        {itens.map((x) => (
+          <div key={x.id} className={x.erro ? "torrada torrada--erro" : "torrada"} role={x.erro ? "alert" : "status"}>
+            {x.texto}
+          </div>
+        ))}
+      </div>
+    </ToastContext.Provider>
+  );
+}
+
+export const useToast = () => useContext(ToastContext);
+
+/* ---------- Marca ---------- */
+
+export function Marca() {
+  return (
+    <span className="marca" aria-label={t.app.nome}>
+      Racha<span className="marca__acento">í</span>
+    </span>
+  );
+}

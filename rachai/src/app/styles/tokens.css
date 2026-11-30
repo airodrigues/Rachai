@@ -1,0 +1,90 @@
+/*
+ * Identidade do Rachaí: comanda de bar e nota em três vias, escrita a caneta azul.
+ * O porquê de cada escolha está em docs/design/rachai-identidade.md.
+ */
+:root {
+  color-scheme: light;
+
+  --papel: #f3f5f7;
+  --folha: #ffffff;
+  --folha-2: #f8f9fb;
+  --tinta: #14213d;
+  --tinta-2: #4a5673;
+  --tinta-3: #7a849c;
+  --pauta: #d5dce8;
+  --pauta-forte: #b4bfd3;
+
+  --caneta: #1d46c2;
+  --caneta-forte: #16379b;
+  --caneta-suave: #dce6ff;
+  --sobre-caneta: #ffffff;
+
+  --via-amarela: #ffe873;
+  --via-amarela-suave: #fff6c2;
+  --via-rosa: #ffc2cf;
+  --via-rosa-suave: #ffe4ea;
+  --sobre-via: #14213d;
+
+  --receber: #14794a;
+  --receber-suave: #ddf3e6;
+  --pagar: #c2372b;
+  --pagar-suave: #fbe2df;
+
+  --foco: #1d46c2;
+  --veu: rgb(20 33 61 / 0.45);
+  --sombra-papel: 0 1px 0 rgb(20 33 61 / 0.06), 0 14px 28px -18px rgb(20 33 61 / 0.45);
+
+  --fonte-titulo: "Bricolage Grotesque Variable", "Arial Narrow", system-ui, sans-serif;
+  --fonte-texto: "Atkinson Hyperlegible Next Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --raio-papel: 4px;
+  --raio-controle: 12px;
+  --raio-pilula: 999px;
+
+  --e1: 4px;
+  --e2: 8px;
+  --e3: 12px;
+  --e4: 16px;
+  --e5: 24px;
+  --e6: 32px;
+  --e7: 48px;
+
+  --largura-conteudo: 640px;
+  --altura-abas: 64px;
+  --largura-lateral: 248px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --papel: #0e1424;
+    --folha: #161e33;
+    --folha-2: #1b2540;
+    --tinta: #eef1f8;
+    --tinta-2: #a9b3cb;
+    --tinta-3: #7f8aa6;
+    --pauta: #283352;
+    --pauta-forte: #3a4770;
+
+    --caneta: #9db3ff;
+    --caneta-forte: #b9c8ff;
+    --caneta-suave: #223060;
+    --sobre-caneta: #0e1424;
+
+    --via-amarela: #f4dc55;
+    --via-amarela-suave: #3a3620;
+    --via-rosa: #f3a9ba;
+    --via-rosa-suave: #3d2530;
+    --sobre-via: #14213d;
+
+    --receber: #62d39c;
+    --receber-suave: #17352a;
+    --pagar: #ff8f80;
+    --pagar-suave: #40201d;
+
+    --foco: #9db3ff;
+    --veu: rgb(4 8 18 / 0.66);
+    --sombra-papel: 0 1px 0 rgb(0 0 0 / 0.4), 0 16px 30px -18px rgb(0 0 0 / 0.9);
+  }
+}

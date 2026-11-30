@@ -82,3 +82,21 @@ export function maskPhone(e164: string): string {
 export function whatsappNumber(e164: string): string {
   return e164.replace(/\D/g, "");
 }
+
+/**
+ * Formata o que a pessoa digita, sem validar: (11) 98765-4321 vai aparecendo
+ * aos poucos. Número começando em "+" é internacional e fica como foi digitado.
+ */
+export function formatPhoneInput(raw: string): string {
+  const trimmed = raw.trimStart();
+  if (trimmed.startsWith("+")) return "+" + trimmed.slice(1).replace(/[^\d\s-]/g, "").slice(0, 20);
+  const d = trimmed.replace(/\D/g, "").slice(0, 11);
+  if (d.length === 0) return "";
+  if (d.length <= 2) return `(${d}`;
+  const ddd = d.slice(0, 2);
+  const local = d.slice(2);
+  if (local.length <= 4) return `(${ddd}) ${local}`;
+  // até 8 dígitos o hífen fica depois do quarto; no nono (celular), depois do quinto
+  const cut = local.length === 9 ? 5 : 4;
+  return `(${ddd}) ${local.slice(0, cut)}-${local.slice(cut)}`;
+}
