@@ -5,7 +5,12 @@ import { AccountPage } from "./routes/AccountPage";
 import { FriendsPage } from "./routes/FriendsPage";
 import { InvitePage } from "./routes/InvitePage";
 import { LoginPage } from "./routes/LoginPage";
-import { ActivityPage, GroupsPage } from "./routes/Placeholders";
+import { ExpenseFormPage } from "./routes/ExpenseFormPage";
+import { ExpensePage } from "./routes/ExpensePage";
+import { FriendPage } from "./routes/FriendPage";
+import { GroupPage } from "./routes/GroupPage";
+import { GroupsPage } from "./routes/GroupsPage";
+import { ActivityPage } from "./routes/Placeholders";
 import { SetupPage } from "./routes/SetupPage";
 import { AppShell } from "./shell/AppShell";
 import { Loading } from "./ui/bits";
@@ -31,7 +36,12 @@ export function App() {
       {user ? (
         <Route element={<AppShell me={user} />}>
           <Route path="/amigos" element={<FriendsPage />} />
+          <Route path="/amigos/:id" element={<FriendPage me={user} />} />
           <Route path="/grupos" element={<GroupsPage />} />
+          <Route path="/grupos/:id" element={<GroupPage me={user} />} />
+          <Route path="/despesas/nova" element={<ExpenseFormPage me={user} />} />
+          <Route path="/despesas/:id" element={<ExpensePage me={user} />} />
+          <Route path="/despesas/:id/editar" element={<ExpenseFormPage me={user} />} />
           <Route path="/atividade" element={<ActivityPage />} />
           <Route path="/conta" element={<AccountPage me={user} />} />
           <Route path="*" element={<Navigate to="/amigos" replace />} />

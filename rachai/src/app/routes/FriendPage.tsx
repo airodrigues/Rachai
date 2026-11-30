@@ -1,0 +1,181 @@
+import { ArrowLeft, Copy, HandCoins, MessageCircle, Plus, ReceiptText } from "lucide-react";
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { formatPhone } from "../../shared/phone";
+import type { InviteLink, Me, Money } from "../../shared/schemas";
+import { mensagemDe } from "../api";
+import { textoSaldo } from "../format";
+import { useExpenses, useFriend, useInvitePerson } from "../queries";
+import { t } from "../strings";
+import { Avatar, EmptyState, Loading, useToast } from "../ui/bits";
+import { Button, classeBotao, IconButton } from "../ui/Button";
+import { ExpenseRows, Saldos } from "../ui/ledger";
+import { SettleSheet, type AcertoSugerido } from "../ui/SettleSheet";
+import { Sheet } from "../ui/Sheet";
+
+/** A maior dívida em aberto com a pessoa, já no sentido certo, para pré-preencher o acerto. */
+function sugestaoDeAcerto(me: string, otherId: string, contexts: { groupId: string | null; balances: Money[] }[]): AcertoSugerido | null {
+  let melhor: AcertoSugerido | null = null;
+  for (const ctx of contexts) {
+    for (const m of ctx.balances) {
+      const abs = Math.abs(m.amountMinor);
+      if (melhor && abs <= melhor.amountMinor) continue;
+      melhor = {
+        // saldo positivo: a outra pessoa me deve, então é ela quem paga
+        fromUserId: m.amountMinor > 0 ? otherId : me,
+        toUserId: m.amountMinor > 0 ? me : otherId,
+        amountMinor: abs,
+        currency: m.currency,
+        groupId: ctx.groupId,
+      };
+    }
+  }
+  return melhor;
+}
+
+export function FriendPage({ me }: { me: Me }) {
+  const { id = "" } = useParams();
+  const navigate = useNavigate();
+  const friend = useFriend(id);
+  const expenses = useExpenses({ friendId: id });
+  const invite = useInvitePerson();
+  const avisar = useToast();
+  const [acertando, setAcertando] = useState(false);
+  const [convite, setConvite] = useState<InviteLink | null>(null);
+
+  if (friend.isPending) return <Loading />;
+  if (friend.isError) {
+    return (
+      <EmptyState titulo={mensagemDe(friend.error)}>
+        <Link to="/amigos">{t.amigo.voltar}</Link>
+      </EmptyState>
+    );
+  }
+
+  const { person, balances, contexts } = friend.data;
+  const sugestao = sugestaoDeAcerto(me.id, person.id, contexts);
+
+  function convidar() {
+    invite.mutate(person.id, {
+      onSuccess: setConvite,
+      onError: (err) => avisar(mensagemDe(err), { erro: true }),
+    });
+  }
+
+  async function copiar(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      avisar(t.amigos.linkCopiado);
+    } catch {
+      avisar(url);
+    }
+  }
+
+  return (
+    <>
+      <div className="topo-interno">
+        <IconButton rotulo={t.amigo.voltar} onClick={() => navigate("/amigos")}>
+          <ArrowLeft aria-hidden="true" />
+        </IconButton>
+      </div>
+
+      <div className="perfil">
+        <Avatar nome={person.name} id={person.id} tamanho="grande" />
+        <div className="perfil__nome">
+          <h1>{person.name}</h1>
+          <p className="texto-2">{person.phone ? formatPhone(person.phone) : t.amigos.semNumero}</p>
+          <p>
+            <Saldos valores={balances} texto={textoSaldo} />
+          </p>
+        </div>
+      </div>
+
+      <div className="pagina__bloco linha-acoes">
+        <Link className={classeBotao()} to={`/despesas/nova?amigo=${person.id}`}>
+          <span className="botao__icone" aria-hidden="true">
+            <Plus />
+          </span>
+          {t.amigo.novaDespesa}
+        </Link>
+        <Button variante="contorno" icone={<HandCoins />} onClick={() => setAcertando(true)}>
+          {t.amigo.acertar}
+        </Button>
+        {person.phone && person.registrationStatus !== "confirmed" && (
+          <Button variante="whatsapp" icone={<MessageCircle />} onClick={convidar} ocupado={invite.isPending}>
+            {person.registrationStatus === "invited" ? t.amigos.reenviar : t.amigos.convidar}
+          </Button>
+        )}
+        {person.phone && person.registrationStatus === "confirmed" && (
+          <Button variante="quieto" onClick={convidar} ocupado={invite.isPending}>
+            {t.amigos.novaSenha}
+          </Button>
+        )}
+      </div>
+
+      {contexts.length > 1 && (
+        <>
+          <h3 className="pagina__secao-titulo">{t.amigo.porContexto}</h3>
+          <ul className="caderneta">
+            {contexts.map((ctx) => (
+              <li key={ctx.groupId ?? "fora"} className="caderneta__linha">
+                <span className="caderneta__corpo">
+                  <span className="caderneta__titulo">{ctx.groupName ?? t.saldo.foraDeGrupo}</span>
+                </span>
+                <span className="caderneta__fim">
+                  <Saldos valores={ctx.balances} texto={textoSaldo} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <h3 className="pagina__secao-titulo">{t.amigo.despesas}</h3>
+      {expenses.isPending ? (
+        <Loading />
+      ) : expenses.isError ? (
+        <div className="pagina__bloco">
+          <p className="aviso" role="alert">{mensagemDe(expenses.error)}</p>
+        </div>
+      ) : expenses.data.expenses.length === 0 ? (
+        <EmptyState icone={<ReceiptText />} titulo={t.amigo.semDespesas}>
+          {t.amigo.semDespesasTexto}
+        </EmptyState>
+      ) : (
+        <ExpenseRows expenses={expenses.data.expenses} people={expenses.data.people} me={me.id} />
+      )}
+
+      <SettleSheet
+        aberta={acertando}
+        aoFechar={() => setAcertando(false)}
+        pessoas={[{ ...me }, person]}
+        sugestao={sugestao ?? { fromUserId: me.id, toUserId: person.id, amountMinor: 0, currency: me.defaultCurrency, groupId: null }}
+        moedaPadrao={me.defaultCurrency}
+      />
+
+      <Sheet aberta={convite !== null} aoFechar={() => setConvite(null)} titulo={t.amigos.conviteTitulo(person.name)}>
+        {convite && (
+          <div className="pilha pilha--folgada">
+            <p className="texto-2">{convite.kind === "reset" ? t.amigos.resetTexto : t.amigos.conviteTexto}</p>
+            <div className="pilha">
+              <a
+                className={classeBotao({ variante: "whatsapp", largo: true })}
+                href={convite.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span className="botao__icone" aria-hidden="true">
+                  <MessageCircle />
+                </span>
+                {t.amigos.abrirWhatsapp}
+              </a>
+              <Button variante="quieto" largo icone={<Copy />} onClick={() => copiar(convite.url)}>
+                {t.amigos.copiarLink}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Sheet>
+    </>
+  );
+}

@@ -40,7 +40,7 @@
 - `allocate(total: number, weights: number[]): number[]` — inteiros que somam `total`.
 - `CATEGORIES: { id, name, group, icon }[]`, `categoryOf(id)`; padrão `geral`.
 
-- [ ] Testes: `allocate(1000,[1,1,1])` → `[334,333,333]`; `allocate(100,[50,30,20])` → `[50,30,20]`; `allocate(1,[1,1])` → `[1,0]`; total 0; peso zero recebe 0. `parseMoney("1.234,56","BRL")` → `123456`; `parseMoney("12","JPY")` → `12`; inválidos → `null`. Implementar.
+- [x] Testes: `allocate(1000,[1,1,1])` → `[334,333,333]`; `allocate(100,[50,30,20])` → `[50,30,20]`; `allocate(1,[1,1])` → `[1,0]`; total 0; peso zero recebe 0. `parseMoney("1.234,56","BRL")` → `123456`; `parseMoney("12","JPY")` → `12`; inválidos → `null`. Implementar.
 
 ### Task 2: Divisão — `src/shared/split.ts`
 
@@ -50,7 +50,7 @@
 - `SplitError = "no_people" | "sum_mismatch" | "percent_mismatch" | "negative" | "adjustment_exceeds"`
 - `validatePaid(costMinor, paid: Record<string, number>)` — mesma forma de retorno.
 
-- [ ] Testes por método, incluindo os itens 1 e 2 do Review Focus. Implementar.
+- [x] Testes por método, incluindo os itens 1 e 2 do Review Focus. Implementar.
 
 ### Task 3: Saldos — `src/shared/balances.ts`
 
@@ -61,35 +61,35 @@
 - `netByUser(shares: ShareRow[]): Record<string, number>`
 - `simplifyDebts(net: Record<string, number>): Debt[]` — guloso: maior devedor paga ao maior credor.
 
-- [ ] Testes: despesa com 1 pagador e 3 devedores; 2 pagadores; compensação A→B e B→A; simplificação preserva o líquido de cada um e usa no máximo n−1 pagamentos. Implementar.
+- [x] Testes: despesa com 1 pagador e 3 devedores; 2 pagadores; compensação A→B e B→A; simplificação preserva o líquido de cada um e usa no máximo n−1 pagamentos. Implementar.
 
 ### Task 4: Esquema e migração 2
 
 `groups`, `group_members`, `expenses`, `shares` conforme a spec 7.3, mais `expenses.guid UNIQUE`, `expenses.is_payment`, `expenses.split_type`, `expenses.split_input` (JSON), e os campos de recorrência já presentes (`repeat_interval` padrão `never`, `next_repeat_date`, `reminder_days`) para não migrar de novo na fase 5.
 
-- [ ] Gerar migração; teste de unicidade do `guid`.
+- [x] Gerar migração; teste de unicidade do `guid`.
 
 ### Task 5: API de grupos — `src/worker/routes/groups.ts`
 
 `GET /api/groups`, `POST /api/groups`, `GET /api/groups/:id`, `PATCH /api/groups/:id`, `POST /api/groups/:id/members`, `DELETE /api/groups/:id/members/:userId`, `DELETE /api/groups/:id`, `POST /api/groups/:id/restore`.
 
-- [ ] Testes: só membro vê o grupo; adicionar membro cria amizades; sair ou remover só com saldo zero; excluir e restaurar.
+- [x] Testes: só membro vê o grupo; adicionar membro cria amizades; sair ou remover só com saldo zero; excluir e restaurar.
 
 ### Task 6: API de despesas e acertos — `src/worker/routes/expenses.ts`, `src/worker/lib/ledger.ts`
 
 `GET /api/expenses?groupId|friendId`, `POST /api/expenses`, `GET /api/expenses/:id`, `PUT /api/expenses/:id`, `DELETE /api/expenses/:id`, `POST /api/expenses/:id/restore`, `POST /api/payments`, `GET /api/balances`, `GET /api/friends/:id`.
 
-- [ ] Testes: itens 3, 4 e 5 do Review Focus; saldo com amigo soma fora de grupo e grupos; quem não participa não vê; acerto zera o saldo.
+- [x] Testes: itens 3, 4 e 5 do Review Focus; saldo com amigo soma fora de grupo e grupos; quem não participa não vê; acerto zera o saldo.
 
 ### Task 7: Agenda — `src/shared/vcard.ts`, `src/app/contacts.ts`
 
 - `parseVCard(text: string): { name: string; phones: string[] }[]` — desdobra linhas, lê `FN` e `TEL`, vários cartões.
 - `pickContacts(): Promise<{ name; phones }[] | null>` — usa `navigator.contacts.select` quando existe; `null` quando não.
 
-- [ ] Testes do vCard (um e vários cartões, linha dobrada, `TEL;TYPE=CELL`, `item1.TEL`). Implementar.
+- [x] Testes do vCard (um e vários cartões, linha dobrada, `TEL;TYPE=CELL`, `item1.TEL`). Implementar.
 
 ### Task 8: Telas
 
 Amigos (resumo na comanda, saldo por linha, página do amigo), Grupos (lista, criar, página do grupo, configurações), despesa (nova, editar, detalhe, excluir e restaurar), acerto, adicionar pessoas pela agenda, arquivo ou digitando.
 
-- [ ] Conferir no navegador: fluxo completo em 375 px e 1280 px, claro e escuro.
+- [x] Conferir no navegador: fluxo completo em 375 px e 1280 px, claro e escuro.

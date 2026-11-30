@@ -1,0 +1,134 @@
+import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router";
+import { categoryOf } from "../../shared/categories";
+import { formatMoney } from "../../shared/money";
+import type { Me } from "../../shared/schemas";
+import { mensagemDe } from "../api";
+import { dataLonga, instante } from "../format";
+import { useExpense, useExpenseDeletion, useGroups } from "../queries";
+import { t } from "../strings";
+import { Avatar, EmptyState, Loading, useToast } from "../ui/bits";
+import { Button, classeBotao, IconButton } from "../ui/Button";
+import { CategoryIcon, MinhaParte } from "../ui/ledger";
+
+export function ExpensePage({ me }: { me: Me }) {
+  const { id = "" } = useParams();
+  const navigate = useNavigate();
+  const query = useExpense(id);
+  const groups = useGroups();
+  const deletion = useExpenseDeletion(id);
+  const avisar = useToast();
+
+  if (query.isPending) return <Loading />;
+  if (query.isError) {
+    return (
+      <EmptyState titulo={mensagemDe(query.error)}>
+        <Link to="/amigos">{t.amigo.voltar}</Link>
+      </EmptyState>
+    );
+  }
+
+  const { expense: e, people } = query.data;
+  const nomes = new Map(people.map((p) => [p.id, p]));
+  const nome = (uid: string) => (uid === me.id ? t.despesa.voce : (nomes.get(uid)?.name ?? "?"));
+  const grupo = e.groupId ? (groups.data?.groups.find((g) => g.id === e.groupId) ?? groups.data?.deleted.find((g) => g.id === e.groupId)) : null;
+  const dinheiro = (n: number) => formatMoney(n, e.currencyCode);
+  const erro = (err: unknown) => avisar(mensagemDe(err), { erro: true });
+
+  const pagador = e.shares.find((s) => s.paidMinor > 0)?.userId ?? "";
+  const recebedor = e.shares.find((s) => s.owedMinor > 0)?.userId ?? "";
+
+  return (
+    <>
+      <div className="topo-interno">
+        <IconButton rotulo={t.amigo.voltar} onClick={() => navigate(e.groupId ? `/grupos/${e.groupId}` : "/amigos")}>
+          <ArrowLeft aria-hidden="true" />
+        </IconButton>
+        <span className="topo-interno__titulo" />
+        {!e.deletedAt && !e.isPayment && (
+          <Link className={classeBotao({ variante: "quieto", pequeno: true })} to={`/despesas/${e.id}/editar`}>
+            <span className="botao__icone" aria-hidden="true">
+              <Pencil />
+            </span>
+            {t.despesa.editar.replace(" despesa", "")}
+          </Link>
+        )}
+        {!e.deletedAt && (
+          <Button
+            variante="quieto"
+            pequeno
+            icone={<Trash2 />}
+            ocupado={deletion.isPending}
+            onClick={() => deletion.mutate(true, { onSuccess: () => avisar(t.despesa.excluida), onError: erro })}
+          >
+            {t.despesa.excluir}
+          </Button>
+        )}
+      </div>
+
+      {e.deletedAt && (
+        <div className="faixa">
+          <span>{t.despesa.excluidaAviso}</span>
+          <Button
+            pequeno
+            ocupado={deletion.isPending}
+            onClick={() => deletion.mutate(false, { onSuccess: () => avisar(t.despesa.restaurada), onError: erro })}
+          >
+            {t.despesa.restaurar}
+          </Button>
+        </div>
+      )}
+
+      <div className="despesa-topo">
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--e3)" }}>
+          <CategoryIcon categoryId={e.categoryId} acerto={e.isPayment} />
+          <div>
+            <h1 style={{ fontSize: "1.5rem" }}>{e.isPayment ? t.acerto.linha(nome(pagador), nome(recebedor).toLowerCase() === "você" ? "você" : nome(recebedor)) : e.description}</h1>
+            <p className="texto-2 pequeno">
+              {e.isPayment ? "" : `${categoryOf(e.categoryId).name}, `}
+              {dataLonga(e.date)}
+              {grupo ? `, ${grupo.name}` : ""}
+            </p>
+          </div>
+        </div>
+        <p className="despesa-topo__valor">{dinheiro(e.costMinor)}</p>
+        {!e.isPayment && (
+          <p>
+            <MinhaParte expense={e} me={me.id} />
+          </p>
+        )}
+      </div>
+
+      {!e.isPayment && (
+        <ul className="caderneta">
+          {e.shares.map((s) => {
+            const p = nomes.get(s.userId);
+            return (
+              <li key={s.userId} className="caderneta__linha">
+                <Avatar nome={p?.name ?? "?"} id={s.userId} />
+                <span className="caderneta__corpo">
+                  <span className="caderneta__titulo" style={{ display: "block" }}>
+                    {nome(s.userId)}
+                  </span>
+                  <span className="caderneta__detalhe" style={{ display: "block" }}>
+                    {[s.paidMinor > 0 && t.despesa.detalhePagou(dinheiro(s.paidMinor)), s.owedMinor > 0 && t.despesa.detalheDeve(dinheiro(s.owedMinor))]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {e.notes && (
+        <div className="pagina__bloco">
+          <p className="nota">{e.notes}</p>
+        </div>
+      )}
+
+      <p className="pagina__bloco pequeno texto-2">{t.despesa.lancadaPor(nome(e.createdBy), instante(e.createdAt))}</p>
+    </>
+  );
+}
