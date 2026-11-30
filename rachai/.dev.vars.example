@@ -1,0 +1,2 @@
+# copie para .dev.vars e troque o valor; usado uma única vez para criar a conta do dono
+SETUP_TOKEN=troque-este-valor

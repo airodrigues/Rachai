@@ -1,0 +1,170 @@
+import { describe, expect, it } from "vitest";
+import { addAndJoin, call, db, ownerCookie } from "./helpers";
+
+const tokenOf = (url: string) => url.split("/").pop()!;
+
+describe("pessoas", () => {
+  it("adicionar cria um placeholder amigo de quem adicionou", async () => {
+    const cookie = await ownerCookie();
+    const res = await call("POST", "/api/people", { cookie, body: { name: "Bia", phone: "(21) 99876-0002" } });
+    expect(res.status).toBe(200);
+    expect(res.body.created).toBe(true);
+    expect(res.body.person).toMatchObject({ name: "Bia", phone: "+5521998760002", registrationStatus: "dummy" });
+    const list = await call("GET", "/api/people", { cookie });
+    expect(list.body.people.map((p: any) => p.name)).toContain("Bia");
+  });
+
+  it("o mesmo celular em outro formato reaproveita a pessoa", async () => {
+    const cookie = await ownerCookie();
+    const res = await call("POST", "/api/people", { cookie, body: { name: "Beatriz", phone: "021 9 9876 0002" } });
+    expect(res.status).toBe(200);
+    expect(res.body.created).toBe(false);
+    expect(res.body.person.name).toBe("Bia");
+    const count = await db().prepare("SELECT COUNT(*) AS n FROM users WHERE phone = '+5521998760002'").first<{ n: number }>();
+    expect(count!.n).toBe(1);
+    const list = await call("GET", "/api/people", { cookie });
+    expect(list.body.people.filter((p: any) => p.phone === "+5521998760002")).toHaveLength(1);
+  });
+
+  it("aceita pessoa só com nome, mais de uma vez", async () => {
+    const cookie = await ownerCookie();
+    const a = await call("POST", "/api/people", { cookie, body: { name: "Vó" } });
+    const b = await call("POST", "/api/people", { cookie, body: { name: "Vô" } });
+    expect(a.status).toBe(200);
+    expect(b.status).toBe(200);
+    expect(a.body.person.phone).toBeNull();
+    expect(a.body.person.id).not.toBe(b.body.person.id);
+  });
+
+  it("recusa celular inválido e o próprio número", async () => {
+    const cookie = await ownerCookie();
+    expect((await call("POST", "/api/people", { cookie, body: { name: "X", phone: "123" } })).status).toBe(400);
+    expect((await call("POST", "/api/people", { cookie, body: { name: "Eu", phone: "11987650001" } })).status).toBe(400);
+    expect((await call("POST", "/api/people", { cookie, body: { name: "  ", phone: "11987650003" } })).status).toBe(400);
+  });
+
+  it("exige sessão", async () => {
+    expect((await call("GET", "/api/people")).status).toBe(401);
+    expect((await call("POST", "/api/people", { body: { name: "Z" } })).status).toBe(401);
+  });
+});
+
+describe("convite", () => {
+  it("gera link e endereço do WhatsApp para o número da pessoa", async () => {
+    const cookie = await ownerCookie();
+    const added = await call("POST", "/api/people", { cookie, body: { name: "Caio", phone: "31987650004" } });
+    const inv = await call("POST", "/api/people/" + added.body.person.id + "/invite", { cookie });
+    expect(inv.status).toBe(200);
+    expect(inv.body.kind).toBe("invite");
+    expect(inv.body.url).toMatch(/^https:\/\/rachai\.test\/convite\/[A-Za-z0-9_-]{20,}$/);
+    expect(inv.body.whatsappUrl).toMatch(/^https:\/\/wa\.me\/5531987650004\?text=/);
+    expect(decodeURIComponent(inv.body.whatsappUrl)).toContain(inv.body.url);
+  });
+
+  it("quem abre o link vê nome e celular mascarado, e ao aceitar entra na mesma conta", async () => {
+    const cookie = await ownerCookie();
+    const added = await call("POST", "/api/people", { cookie, body: { name: "Duda", phone: "41987650005" } });
+    const id = added.body.person.id;
+    const inv = await call("POST", "/api/people/" + id + "/invite", { cookie });
+    const token = tokenOf(inv.body.url);
+
+    const info = await call("GET", "/api/invites/" + token);
+    expect(info.status).toBe(200);
+    expect(info.body).toMatchObject({ name: "Duda", kind: "invite", inviterName: "Alê" });
+    expect(info.body.phoneMasked).toBe("(41) 9••••-0005");
+
+    const acc = await call("POST", "/api/invites/" + token + "/accept", { body: { password: "minhasenha" } });
+    expect(acc.status).toBe(200);
+    const me = await call("GET", "/api/me", { cookie: acc.cookie });
+    expect(me.body.user).toMatchObject({ id, name: "Duda", phone: "+5541987650005", isOwner: false });
+
+    const login = await call("POST", "/api/auth/login", { body: { phone: "41987650005", password: "minhasenha" } });
+    expect(login.status).toBe(200);
+  });
+
+  it("link usado não vale de novo", async () => {
+    const cookie = await ownerCookie();
+    const added = await call("POST", "/api/people", { cookie, body: { name: "Edu", phone: "51987650006" } });
+    const inv = await call("POST", "/api/people/" + added.body.person.id + "/invite", { cookie });
+    const token = tokenOf(inv.body.url);
+    expect((await call("POST", "/api/invites/" + token + "/accept", { body: { password: "senha123" } })).status).toBe(200);
+    const again = await call("POST", "/api/invites/" + token + "/accept", { body: { password: "outra123" } });
+    expect(again.status).toBe(410);
+    expect(again.cookie).toBeNull();
+    expect((await call("GET", "/api/invites/" + token)).status).toBe(410);
+  });
+
+  it("link vencido é recusado", async () => {
+    const cookie = await ownerCookie();
+    const added = await call("POST", "/api/people", { cookie, body: { name: "Fê", phone: "61987650007" } });
+    const inv = await call("POST", "/api/people/" + added.body.person.id + "/invite", { cookie });
+    const token = tokenOf(inv.body.url);
+    await db().prepare("UPDATE invites SET expires_at = 1 WHERE used_at IS NULL").run();
+    const acc = await call("POST", "/api/invites/" + token + "/accept", { body: { password: "senha123" } });
+    expect(acc.status).toBe(410);
+    expect(acc.cookie).toBeNull();
+  });
+
+  it("link desconhecido é 404", async () => {
+    expect((await call("GET", "/api/invites/naoexiste")).status).toBe(404);
+  });
+
+  it("senha curta é recusada e o link continua valendo", async () => {
+    const cookie = await ownerCookie();
+    const added = await call("POST", "/api/people", { cookie, body: { name: "Gui", phone: "71987650008" } });
+    const inv = await call("POST", "/api/people/" + added.body.person.id + "/invite", { cookie });
+    const token = tokenOf(inv.body.url);
+    expect((await call("POST", "/api/invites/" + token + "/accept", { body: { password: "123" } })).status).toBe(400);
+    expect((await call("POST", "/api/invites/" + token + "/accept", { body: { password: "123456" } })).status).toBe(200);
+  });
+
+  it("pessoa sem celular não pode ser convidada", async () => {
+    const cookie = await ownerCookie();
+    const added = await call("POST", "/api/people", { cookie, body: { name: "Sem número" } });
+    const inv = await call("POST", "/api/people/" + added.body.person.id + "/invite", { cookie });
+    expect(inv.status).toBe(400);
+  });
+
+  it("não se convida quem não é seu amigo", async () => {
+    const owner = await ownerCookie();
+    const hugo = await addAndJoin(owner, { name: "Hugo", phone: "81987650009" });
+    const solo = await call("POST", "/api/people", { cookie: owner, body: { name: "Íris", phone: "85987650010" } });
+    const res = await call("POST", "/api/people/" + solo.body.person.id + "/invite", { cookie: hugo.cookie });
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("redefinição de senha", () => {
+  it("quem adicionou a pessoa gera o link; a senha nova entra e as sessões antigas caem", async () => {
+    const owner = await ownerCookie();
+    const joana = await addAndJoin(owner, { name: "Joana", phone: "91987650011", password: "antiga12" });
+    const inv = await call("POST", "/api/people/" + joana.id + "/invite", { cookie: owner });
+    expect(inv.status).toBe(200);
+    expect(inv.body.kind).toBe("reset");
+    const token = tokenOf(inv.body.url);
+    const acc = await call("POST", "/api/invites/" + token + "/accept", { body: { password: "nova1234" } });
+    expect(acc.status).toBe(200);
+    expect((await call("GET", "/api/me", { cookie: joana.cookie })).status).toBe(401);
+    expect((await call("POST", "/api/auth/login", { body: { phone: "91987650011", password: "antiga12" } })).status).toBe(401);
+    expect((await call("POST", "/api/auth/login", { body: { phone: "91987650011", password: "nova1234" } })).status).toBe(200);
+  });
+
+  it("um amigo qualquer não pode gerar redefinição de outra pessoa", async () => {
+    const owner = await ownerCookie();
+    const kiko = await addAndJoin(owner, { name: "Kiko", phone: "11987650012" });
+    const lia = await addAndJoin(owner, { name: "Lia", phone: "11987650013" });
+    // Kiko adiciona Lia (que já tem conta) como amiga e tenta redefinir a senha dela
+    const added = await call("POST", "/api/people", { cookie: kiko.cookie, body: { name: "Lia", phone: "11987650013" } });
+    expect(added.body.person.id).toBe(lia.id);
+    const res = await call("POST", "/api/people/" + lia.id + "/invite", { cookie: kiko.cookie });
+    expect(res.status).toBe(403);
+  });
+
+  it("ninguém redefine a senha do dono por link", async () => {
+    const owner = await ownerCookie();
+    const mel = await addAndJoin(owner, { name: "Mel", phone: "11987650014" });
+    const me = await call("GET", "/api/me", { cookie: owner });
+    const res = await call("POST", "/api/people/" + me.body.user.id + "/invite", { cookie: mel.cookie });
+    expect(res.status).toBe(403);
+  });
+});

@@ -39,12 +39,12 @@
 
 **Produces:** `GET /api/health` → `{ ok: true, db: true }` (faz `SELECT 1` no D1 pelo Drizzle); binding D1 `DB`; scripts `dev`, `build`, `test`, `typecheck`, `db:generate`, `db:migrate:local`.
 
-- [ ] `git init` na raiz e `.gitignore`.
-- [ ] Instalar dependências; ler a documentação instalada de `@cloudflare/vite-plugin`, `@cloudflare/vitest-pool-workers`, `vite-plugin-pwa` e `react-router` antes de configurar.
-- [ ] Teste `health.test.ts`: `GET /api/health` responde 200 com `{ ok: true, db: true }`. Rodar e ver falhar.
-- [ ] Implementar rota, config do Worker (assets com SPA fallback, `/api/*` sempre no Worker), página React mínima.
-- [ ] `npm test`, `npm run typecheck`, `npm run build` passam; `npm run dev` serve a página e a rota.
-- [ ] Fixar versões exatas. Commit.
+- [x] `git init` na raiz e `.gitignore`.
+- [x] Instalar dependências; ler a documentação instalada de `@cloudflare/vite-plugin`, `@cloudflare/vitest-pool-workers`, `vite-plugin-pwa` e `react-router` antes de configurar.
+- [x] Teste `health.test.ts`: `GET /api/health` responde 200 com `{ ok: true, db: true }`. Rodar e ver falhar.
+- [x] Implementar rota, config do Worker (assets com SPA fallback, `/api/*` sempre no Worker), página React mínima.
+- [x] `npm test`, `npm run typecheck`, `npm run build` passam; `npm run dev` serve a página e a rota.
+- [x] Fixar versões exatas. Commit.
 
 ### Task 2: Normalização de celular
 
@@ -55,8 +55,8 @@
 - `formatPhone(e164: string): string` — exibição, ex. `+55 (11) 98765-4321`.
 - `whatsappNumber(e164: string): string` — só dígitos, para `wa.me`.
 
-- [ ] Teste em tabela. Todos estes resultam em `+5511987654321`: `11987654321`, `(11) 98765-4321`, `011987654321`, `5511987654321`, `+55 11 98765-4321`, `1187654321` (celular antigo sem o nono dígito: 8 dígitos após o DDD começando em 6–9 ganham o 9). Fixo `1132654321` → `+551132654321` (não ganha 9). Internacional `+1 415 555 2671` → `+14155552671`. Inválidos → `null`: `""`, `123`, `abc`, `99999999999999999`.
-- [ ] Implementar. Rodar. Commit.
+- [x] Teste em tabela. Todos estes resultam em `+5511987654321`: `11987654321`, `(11) 98765-4321`, `011987654321`, `5511987654321`, `+55 11 98765-4321`, `1187654321` (celular antigo sem o nono dígito: 8 dígitos após o DDD começando em 6–9 ganham o 9). Fixo `1132654321` → `+551132654321` (não ganha 9). Internacional `+1 415 555 2671` → `+14155552671`. Inválidos → `null`: `""`, `123`, `abc`, `99999999999999999`.
+- [x] Implementar. Rodar. Commit.
 
 ### Task 3: Esquema e migração 1
 
@@ -68,8 +68,8 @@
 - `invites(id, token_hash UNIQUE, user_id /* alvo */, created_by, kind 'invite'|'reset', expires_at, used_at NULL, created_at)`
 - `friendships(id, user_a, user_b, created_at)` com `user_a < user_b` e UNIQUE no par.
 
-- [ ] Gerar a migração com drizzle-kit; os testes do Worker aplicam as migrações antes de rodar.
-- [ ] Teste: inserir dois usuários sem telefone funciona; dois com o mesmo telefone falha. Commit.
+- [x] Gerar a migração com drizzle-kit; os testes do Worker aplicam as migrações antes de rodar.
+- [x] Teste: inserir dois usuários sem telefone funciona; dois com o mesmo telefone falha. Commit.
 
 ### Task 4: Senha, sessão e instalação
 
@@ -84,8 +84,8 @@
 - Escritas (não GET) exigem cabeçalho `Origin` igual ao host, quando presente.
 - Formato de erro: `{ error: string, message?: string }` com códigos `unauthorized`, `invalid`, `forbidden`, `not_found`, `conflict`, `locked`.
 
-- [ ] Testes: instalação cria dono e sessão; segunda instalação → 403; token errado → 403; login com `(11) 98765-4321` entra na conta cadastrada como `11987654321`; senha errada 5× → `locked`, e a senha certa segue recusada; `/api/me` sem cookie → 401 JSON; troca de senha exige a atual.
-- [ ] Implementar. Rodar. Commit.
+- [x] Testes: instalação cria dono e sessão; segunda instalação → 403; token errado → 403; login com `(11) 98765-4321` entra na conta cadastrada como `11987654321`; senha errada 5× → `locked`, e a senha certa segue recusada; `/api/me` sem cookie → 401 JSON; troca de senha exige a atual.
+- [x] Implementar. Rodar. Commit.
 
 ### Task 5: Pessoas e convites
 
@@ -99,8 +99,8 @@
 - `POST /api/invites/:token/accept {password, name?}` → define senha, `confirmed`, marca usado, cria sessão.
 - `inviteMessage(kind, inviterName, url): string` — texto pt-BR do WhatsApp.
 
-- [ ] Testes: convite aceito loga a pessoa e mantém o mesmo `id`; token usado → 410; vencido → 410; redefinição pedida por terceiro → 403; pessoa sem telefone → 400; telefone repetido em formato diferente reaproveita.
-- [ ] Implementar. Rodar. Commit.
+- [x] Testes: convite aceito loga a pessoa e mantém o mesmo `id`; token usado → 410; vencido → 410; redefinição pedida por terceiro → 403; pessoa sem telefone → 400; telefone repetido em formato diferente reaproveita.
+- [x] Implementar. Rodar. Commit.
 
 ### Task 6: Identidade visual e casca do app
 
