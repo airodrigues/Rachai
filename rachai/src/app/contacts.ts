@@ -13,19 +13,36 @@ const manager = (): ContactsManager | null => {
 export const podeEscolherDaAgenda = (): boolean => manager() !== null;
 
 /**
- * Abre o seletor de contatos do sistema. Só chegam ao app os contatos que a
- * pessoa marcar; a agenda inteira nunca é lida. Devolve `[]` se ela cancelar.
+ * A agenda do celular guarda números com caracteres invisíveis (marcas de direção
+ * de texto, espaço que não quebra, hífen especial). Sobram só os dígitos e o "+".
  */
-export async function escolherDaAgenda(): Promise<ContactEntry[]> {
+export const limparNumero = (bruto: string): string => {
+  const so = bruto.replace(/[^\d+]/g, "");
+  return so.startsWith("+") ? `+${so.slice(1).replace(/\+/g, "")}` : so.replace(/\+/g, "");
+};
+
+export type Escolha = { contatos: ContactEntry[]; escolhidos: number; erro: string | null };
+
+/**
+ * Abre o seletor de contatos do sistema. Só chegam ao app os contatos que a
+ * pessoa marcar; a agenda inteira nunca é lida. `escolhidos` diz quantos ela
+ * marcou, para dar para avisar quando nenhum deles tinha telefone.
+ */
+export async function escolherDaAgenda(): Promise<Escolha> {
   const m = manager();
-  if (!m) return [];
+  if (!m) return { contatos: [], escolhidos: 0, erro: null };
   try {
     const picked = await m.select(["name", "tel"], { multiple: true });
-    return picked
-      .map((c) => ({ name: (c.name?.[0] ?? "").trim(), phones: (c.tel ?? []).map((p) => p.trim()).filter(Boolean) }))
-      .filter((c) => c.name && c.phones.length > 0);
-  } catch {
-    return [];
+    const contatos = picked
+      .map((c) => {
+        const phones = (c.tel ?? []).map(limparNumero).filter(Boolean);
+        // contato sem nome na agenda entra com o próprio número no lugar do nome
+        return { name: (c.name?.find((n) => n.trim()) ?? phones[0] ?? "").trim(), phones };
+      })
+      .filter((c) => c.phones.length > 0);
+    return { contatos, escolhidos: picked.length, erro: null };
+  } catch (err) {
+    return { contatos: [], escolhidos: 0, erro: err instanceof Error ? err.message : String(err) };
   }
 }
 

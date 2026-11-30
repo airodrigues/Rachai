@@ -17,6 +17,8 @@ export function Sheet({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const tituloId = useId();
+  const queremAberta = useRef(aberta);
+  queremAberta.current = aberta;
 
   useEffect(() => {
     const dialog = ref.current;
@@ -35,7 +37,16 @@ export function Sheet({
       ref={ref}
       className="folha"
       aria-labelledby={tituloId}
-      onClose={aoFechar}
+      onClose={() => {
+        aoFechar();
+        // Se quem controla a folha recusou o fechamento (por exemplo, enquanto o seletor de
+        // contatos do sistema está na frente), ela volta a abrir em vez de sumir sozinha.
+        setTimeout(() => {
+          const dialog = ref.current;
+          if (dialog && queremAberta.current && !dialog.open) dialog.showModal();
+          // (a espera dá tempo de quem controla a folha registrar que ela fechou)
+        }, 150);
+      }}
       onClick={(e) => {
         // clique no véu (fora do conteúdo) fecha
         if (e.target === ref.current) aoFechar();

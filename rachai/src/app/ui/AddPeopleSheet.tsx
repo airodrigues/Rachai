@@ -4,7 +4,7 @@ import { formatPhone, normalizePhone } from "../../shared/phone";
 import type { Person } from "../../shared/schemas";
 import type { ContactEntry } from "../../shared/vcard";
 import { api, mensagemDe } from "../api";
-import { escolherDaAgenda, lerArquivosDeContato, podeEscolherDaAgenda } from "../contacts";
+import { escolherDaAgenda, lerArquivosDeContato, limparNumero, podeEscolherDaAgenda } from "../contacts";
 import { useAddPerson, useRefreshLedger } from "../queries";
 import { t } from "../strings";
 import { useToast } from "./bits";
@@ -19,11 +19,12 @@ function paraCandidatos(contatos: ContactEntry[]): Candidato[] {
   const out: Candidato[] = [];
   for (const c of contatos) {
     // de cada contato, o primeiro número que normaliza; celular costuma vir primeiro
-    const bom = c.phones.find((p) => normalizePhone(p));
+    const fones = c.phones.map(limparNumero).filter(Boolean);
+    const bom = fones.find((p) => normalizePhone(p));
     const e164 = bom ? normalizePhone(bom)! : null;
     if (e164 && vistos.has(e164)) continue;
     if (e164) vistos.add(e164);
-    out.push({ nome: c.name, telefone: e164 ?? c.phones[0] ?? "", valido: e164 !== null, marcado: e164 !== null });
+    out.push({ nome: c.name, telefone: e164 ?? fones[0] ?? "", valido: e164 !== null, marcado: e164 !== null });
   }
   return out;
 }
@@ -51,8 +52,13 @@ export function AddPeopleSheet({
   const [erroFone, setErroFone] = useState<string | null>(null);
   const [candidatos, setCandidatos] = useState<Candidato[] | null>(null);
   const [enviando, setEnviando] = useState(false);
+  // o que aconteceu com a escolha, dito dentro da própria folha (um aviso rápido passa despercebido)
+  const [recado, setRecado] = useState<string | null>(null);
+  const escolhendo = useRef(false);
 
   function fechar() {
+    if (escolhendo.current) return;
+    setRecado(null);
     setName("");
     setPhone("");
     setErroFone(null);
@@ -86,10 +92,26 @@ export function AddPeopleSheet({
   async function receber(contatos: ContactEntry[]) {
     const lista = paraCandidatos(contatos);
     if (lista.length === 0) {
-      avisar(t.pessoas.nenhumContato, { erro: true });
+      setRecado(t.pessoas.nenhumContato);
       return;
     }
+    setRecado(null);
     setCandidatos(lista);
+  }
+
+  async function daAgenda() {
+    setRecado(null);
+    // enquanto o seletor do sistema está na frente, a folha não pode se fechar sozinha
+    escolhendo.current = true;
+    try {
+      const r = await escolherDaAgenda();
+      if (r.erro) setRecado(t.pessoas.agendaFalhou(r.erro));
+      else if (r.escolhidos === 0) setRecado(null);
+      else if (r.contatos.length === 0) setRecado(t.pessoas.semTelefone);
+      else await receber(r.contatos);
+    } finally {
+      escolhendo.current = false;
+    }
   }
 
   async function adicionarMarcados() {
@@ -153,7 +175,7 @@ export function AddPeopleSheet({
         <div className="pilha pilha--folgada">
           <div className="pilha">
             {podeEscolherDaAgenda() && (
-              <Button variante="contorno" largo icone={<BookUser />} onClick={async () => receber(await escolherDaAgenda())}>
+              <Button variante="contorno" largo icone={<BookUser />} onClick={() => void daAgenda()}>
                 {t.pessoas.daAgenda}
               </Button>
             )}
@@ -171,6 +193,11 @@ export function AddPeopleSheet({
                 e.target.value = "";
               }}
             />
+            {recado && (
+              <p className="aviso" role="alert">
+                {recado}
+              </p>
+            )}
             <p className="pequeno texto-2">{t.pessoas.arquivoAjuda}</p>
           </div>
 
