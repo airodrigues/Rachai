@@ -192,6 +192,58 @@ export const shares = sqliteTable(
   (t) => [uniqueIndex("shares_pk").on(t.expenseId, t.userId), index("shares_user_idx").on(t.userId)],
 );
 
+export const comments = sqliteTable(
+  "comments",
+  {
+    id: text("id").primaryKey(),
+    expenseId: text("expense_id")
+      .notNull()
+      .references(() => expenses.id),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id),
+    body: text("body").notNull(),
+    createdAt: integer("created_at").notNull(),
+    deletedAt: integer("deleted_at"),
+  },
+  (t) => [index("comments_expense_idx").on(t.expenseId, t.createdAt)],
+);
+
+export const ACTIVITY_KINDS = [
+  "expense_created",
+  "expense_updated",
+  "expense_deleted",
+  "expense_restored",
+  "payment_created",
+  "comment_added",
+  "group_created",
+  "group_joined",
+  "reminder",
+] as const;
+export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
+
+/** Atividade em leque: uma linha por destinatário, gravada junto com o fato. */
+export const activity = sqliteTable(
+  "activity",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id),
+    actorId: text("actor_id")
+      .notNull()
+      .references(() => users.id),
+    kind: text("kind", { enum: ACTIVITY_KINDS }).notNull(),
+    expenseId: text("expense_id"),
+    groupId: text("group_id"),
+    /** O que é preciso para mostrar a linha sem novas consultas (descrição, valor, nome do grupo). */
+    data: text("data").notNull().default("{}"),
+    createdAt: integer("created_at").notNull(),
+    readAt: integer("read_at"),
+  },
+  (t) => [index("activity_user_idx").on(t.userId, t.createdAt)],
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type GroupRow = typeof groups.$inferSelect;
 export type ExpenseRow = typeof expenses.$inferSelect;

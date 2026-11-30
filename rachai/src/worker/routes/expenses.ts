@@ -2,13 +2,20 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { DEFAULT_CATEGORY, PAYMENT_CATEGORY } from "../../shared/categories";
 import { formatMoney } from "../../shared/money";
-import { expenseInputSchema, paymentInputSchema, type ExpenseList } from "../../shared/schemas";
+import {
+  expenseInputSchema,
+  paymentInputSchema,
+  settleAllSchema,
+  type ActivityKind,
+  type ExpenseList,
+} from "../../shared/schemas";
 import { computeSplit, validatePaid, type SplitError } from "../../shared/split";
 import { requireUser } from "../auth/middleware";
 import { expenses, groups, shares, type ExpenseRow } from "../db/schema";
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { newId, now } from "../lib/ids";
-import { expensesWithShares, isMember, memberIds, peopleByIds } from "../lib/ledger";
+import { recordActivity } from "../lib/activity";
+import { expensesWithShares, isMember, memberIds, pairBalances, peopleByIds } from "../lib/ledger";
 import { areFriends } from "../lib/people";
 
 export const expenseRoutes = new Hono<AppEnv>();
@@ -60,7 +67,7 @@ async function checkContext(c: Ctx, groupId: string | null, participantIds: stri
   }
 }
 
-async function loadVisible(c: Ctx, id: string): Promise<{ expense: ExpenseRow; shareRows: ShareValues[] }> {
+export async function loadVisible(c: Ctx, id: string): Promise<{ expense: ExpenseRow; shareRows: ShareValues[] }> {
   const db = c.var.db;
   const me = c.var.user.id;
   const e = (await db.select().from(expenses).where(eq(expenses.id, id)).limit(1))[0];
@@ -69,6 +76,28 @@ async function loadVisible(c: Ctx, id: string): Promise<{ expense: ExpenseRow; s
   const involved = shareRows.some((s) => s.userId === me);
   if (!involved && !(e.groupId !== null && (await isMember(db, e.groupId, me)))) fail("not_found", "Despesa não encontrada.");
   return { expense: e, shareRows };
+}
+
+/** Avisa no feed todos os envolvidos na despesa e, se for de grupo, os membros do grupo. */
+export async function announce(c: Ctx, expenseId: string, kind: ActivityKind, extra: { text?: string } = {}): Promise<void> {
+  const db = c.var.db;
+  const e = (await db.select().from(expenses).where(eq(expenses.id, expenseId)).limit(1))[0];
+  if (!e) return;
+  const shareRows = await db.select({ userId: shares.userId }).from(shares).where(eq(shares.expenseId, expenseId));
+  const recipients = new Set(shareRows.map((s) => s.userId));
+  let groupName: string | undefined;
+  if (e.groupId) {
+    for (const m of await memberIds(db, e.groupId)) recipients.add(m);
+    groupName = (await db.select({ name: groups.name }).from(groups).where(eq(groups.id, e.groupId)))[0]?.name;
+  }
+  await recordActivity(db, {
+    actorId: c.var.user.id,
+    kind,
+    recipients,
+    expenseId,
+    groupId: e.groupId,
+    data: { description: e.description, costMinor: e.costMinor, currency: e.currencyCode, groupName, ...extra },
+  });
 }
 
 async function reply(c: Ctx, id: string) {
@@ -169,6 +198,7 @@ expenseRoutes.post("/", async (c) => {
     ),
     ...(groupId ? [db.update(groups).set({ updatedAt: t }).where(eq(groups.id, groupId))] : []),
   ]);
+  await announce(c, id, "expense_created");
   return reply(c, id);
 });
 
@@ -236,6 +266,7 @@ expenseRoutes.put("/:id", async (c) => {
   if (after.version !== next || after.updatedAt !== t || after.updatedBy !== me) {
     fail("conflict", "Alguém alterou esta despesa enquanto você editava. Confira e tente de novo.");
   }
+  await announce(c, id, "expense_updated");
   return reply(c, id);
 });
 
@@ -253,6 +284,7 @@ async function setDeleted(c: Ctx, deleted: boolean) {
         version: sql`${expenses.version} + 1`,
       })
       .where(eq(expenses.id, id));
+    await announce(c, id, deleted ? "expense_deleted" : "expense_restored");
   }
   return reply(c, id);
 }
@@ -299,5 +331,51 @@ paymentRoutes.post("/", async (c) => {
     db.insert(shares).values({ expenseId: id, userId: body.toUserId, paidMinor: 0, owedMinor: body.amountMinor }),
     ...(groupId ? [db.update(groups).set({ updatedAt: t }).where(eq(groups.id, groupId))] : []),
   ]);
+  await announce(c, id, "payment_created");
   return reply(c, id);
+});
+
+/**
+ * Acertar tudo com uma pessoa: um acerto para cada contexto (fora de grupo e cada
+ * grupo) e moeda em que haja saldo entre os dois, deixando o saldo total em zero.
+ */
+paymentRoutes.post("/settle-all", async (c) => {
+  const body = await readBody(c, settleAllSchema);
+  const db = c.var.db;
+  const me = c.var.user.id;
+  const open = (await pairBalances(db, me)).filter((p) => p.otherId === body.friendId && p.amountMinor !== 0);
+  if (open.length === 0) fail("invalid", "Vocês já estão quites.");
+
+  const t = now();
+  let created = 0;
+  for (const p of open) {
+    const id = newId();
+    // saldo positivo: a outra pessoa me deve, então é ela quem paga
+    const from = p.amountMinor > 0 ? p.otherId : me;
+    const to = p.amountMinor > 0 ? me : p.otherId;
+    const amount = Math.abs(p.amountMinor);
+    await db.batch([
+      db.insert(expenses).values({
+        id,
+        guid: newId(),
+        groupId: p.groupId,
+        description: "Acerto",
+        costMinor: amount,
+        currencyCode: p.currency,
+        date: body.date,
+        categoryId: PAYMENT_CATEGORY,
+        isPayment: true,
+        splitType: "payment",
+        creationMethod: "settle_all",
+        createdBy: me,
+        createdAt: t,
+        updatedAt: t,
+      }),
+      db.insert(shares).values({ expenseId: id, userId: from, paidMinor: amount, owedMinor: 0 }),
+      db.insert(shares).values({ expenseId: id, userId: to, paidMinor: 0, owedMinor: amount }),
+    ]);
+    await announce(c, id, "payment_created");
+    created++;
+  }
+  return c.json({ created });
 });

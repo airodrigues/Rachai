@@ -1,0 +1,156 @@
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { Hono } from "hono";
+import {
+  commentSchema,
+  type ActivityData,
+  type ActivityFeed,
+  type CommentDto,
+  type GroupInviteInfo,
+} from "../../shared/schemas";
+import { requireUser } from "../auth/middleware";
+import { activity, comments, friendships, groupMembers, groups, users } from "../db/schema";
+import { recordActivity } from "../lib/activity";
+import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
+import { newId, now } from "../lib/ids";
+import { memberIds } from "../lib/ledger";
+import { orderedPair } from "../lib/people";
+import { announce, loadVisible } from "./expenses";
+
+export const collabRoutes = new Hono<AppEnv>();
+
+/* ---------- Entrar num grupo pelo link ---------- */
+
+async function groupByCode(c: Ctx) {
+  const code = c.req.param("code") ?? "";
+  const g = code ? (await c.var.db.select().from(groups).where(eq(groups.inviteCode, code)).limit(1))[0] : undefined;
+  if (!g || g.deletedAt !== null) fail("not_found", "Este link de grupo não vale mais. Peça um novo a quem te chamou.");
+  return g;
+}
+
+collabRoutes.get("/group-invites/:code", requireUser, async (c) => {
+  const g = await groupByCode(c);
+  const ids = await memberIds(c.var.db, g.id);
+  const info: GroupInviteInfo = {
+    groupId: g.id,
+    groupName: g.name,
+    memberCount: ids.length,
+    alreadyMember: ids.includes(c.var.user.id),
+  };
+  return c.json(info);
+});
+
+collabRoutes.post("/group-invites/:code/join", requireUser, async (c) => {
+  const g = await groupByCode(c);
+  const db = c.var.db;
+  const me = c.var.user;
+  const current = await memberIds(db, g.id);
+  if (!current.includes(me.id)) {
+    const t = now();
+    await db.batch([
+      db.insert(groupMembers).values({ groupId: g.id, userId: me.id, addedBy: me.id, createdAt: t }),
+      db.update(groups).set({ updatedAt: t }).where(eq(groups.id, g.id)),
+      // quem divide grupo vira amigo de todos os membros
+      ...current.map((o) =>
+        db
+          .insert(friendships)
+          .values({ id: newId(), ...orderedPair(me.id, o), createdAt: t })
+          .onConflictDoNothing(),
+      ),
+    ]);
+    await recordActivity(db, {
+      actorId: me.id,
+      kind: "group_joined",
+      recipients: current,
+      groupId: g.id,
+      data: { groupName: g.name, personName: me.name },
+    });
+  }
+  return c.json({ groupId: g.id });
+});
+
+/* ---------- Atividade ---------- */
+
+collabRoutes.get("/activity", requireUser, async (c) => {
+  const db = c.var.db;
+  const me = c.var.user.id;
+  const rows = await db
+    .select({ a: activity, actorName: users.name })
+    .from(activity)
+    .innerJoin(users, eq(users.id, activity.actorId))
+    .where(eq(activity.userId, me))
+    .orderBy(desc(activity.createdAt))
+    .limit(100);
+  const unread = await db
+    .select({ n: sql<number>`count(*)` })
+    .from(activity)
+    .where(and(eq(activity.userId, me), isNull(activity.readAt)));
+  const feed: ActivityFeed = {
+    items: rows.map(({ a, actorName }) => {
+      let data: ActivityData = {};
+      try {
+        data = JSON.parse(a.data) as ActivityData;
+      } catch {
+        data = {};
+      }
+      return {
+        id: a.id,
+        kind: a.kind,
+        actor: { id: a.actorId, name: actorName },
+        expenseId: a.expenseId,
+        groupId: a.groupId,
+        data,
+        createdAt: a.createdAt,
+        read: a.readAt !== null,
+      };
+    }),
+    unread: unread[0]?.n ?? 0,
+  };
+  return c.json(feed);
+});
+
+collabRoutes.post("/activity/read", requireUser, async (c) => {
+  await c.var.db
+    .update(activity)
+    .set({ readAt: now() })
+    .where(and(eq(activity.userId, c.var.user.id), isNull(activity.readAt)));
+  return c.json({ ok: true });
+});
+
+/* ---------- Comentários ---------- */
+
+collabRoutes.get("/expenses/:id/comments", requireUser, async (c) => {
+  const { expense } = await loadVisible(c, c.req.param("id"));
+  const rows = await c.var.db
+    .select({ c: comments, userName: users.name })
+    .from(comments)
+    .innerJoin(users, eq(users.id, comments.userId))
+    .where(and(eq(comments.expenseId, expense.id), isNull(comments.deletedAt)))
+    .orderBy(asc(comments.createdAt));
+  const list: CommentDto[] = rows.map((r) => ({
+    id: r.c.id,
+    userId: r.c.userId,
+    userName: r.userName,
+    body: r.c.body,
+    createdAt: r.c.createdAt,
+  }));
+  return c.json({ comments: list });
+});
+
+collabRoutes.post("/expenses/:id/comments", requireUser, async (c) => {
+  const { expense } = await loadVisible(c, c.req.param("id"));
+  const body = await readBody(c, commentSchema);
+  const id = newId();
+  await c.var.db.insert(comments).values({ id, expenseId: expense.id, userId: c.var.user.id, body: body.body, createdAt: now() });
+  await announce(c, expense.id, "comment_added", { text: body.body.slice(0, 140) });
+  return c.json({ id });
+});
+
+collabRoutes.delete("/comments/:id", requireUser, async (c) => {
+  const id = c.req.param("id");
+  const row = (await c.var.db.select().from(comments).where(eq(comments.id, id)).limit(1))[0];
+  if (!row || row.deletedAt !== null) fail("not_found", "Comentário não encontrado.");
+  if (row.userId !== c.var.user.id) fail("forbidden", "Só quem escreveu pode apagar o comentário.");
+  await c.var.db.update(comments).set({ deletedAt: now() }).where(eq(comments.id, id));
+  return c.json({ ok: true });
+});
+

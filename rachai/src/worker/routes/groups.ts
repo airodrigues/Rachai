@@ -3,14 +3,18 @@ import { Hono } from "hono";
 import {
   addMemberSchema,
   createGroupSchema,
+  notesSchema,
   updateGroupSchema,
   type GroupDetail,
   type GroupSummary,
 } from "../../shared/schemas";
+import { splitUserIds, type SplitInput } from "../../shared/split";
+import { parseWhatsappGroupLink } from "../../shared/whatsapp";
 import { requireUser } from "../auth/middleware";
 import { friendships, groupMembers, groups, users, type GroupRow } from "../db/schema";
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
-import { newId, now } from "../lib/ids";
+import { recordActivity } from "../lib/activity";
+import { newId, now, randomToken } from "../lib/ids";
 import {
   groupDebts,
   isMember,
@@ -66,10 +70,25 @@ async function detail(c: Ctx, g: GroupRow): Promise<GroupDetail> {
   const ids = await memberIds(db, g.id);
   const rows = g.deletedAt === null ? await rowsOfGroup(db, g.id) : [];
   const nets = netsByUser(rows);
-  const people = await peopleByIds(db, new Set([...ids, ...nets.keys()]));
+  const people = await peopleByIds(db, new Set([...ids, ...nets.keys(), ...(g.whiteboardUpdatedBy ? [g.whiteboardUpdatedBy] : [])]));
+  let defaultSplit: SplitInput | null = null;
+  try {
+    defaultSplit = g.defaultSplit ? (JSON.parse(g.defaultSplit) as SplitInput) : null;
+  } catch {
+    defaultSplit = null;
+  }
   return {
     ...summary(g, ids.length, toMoney(nets.get(c.var.user.id) ?? new Map())),
     simplifyByDefault: g.simplifyByDefault,
+    whatsappUrl: g.whatsappUrl,
+    notes: {
+      text: g.whiteboard ?? "",
+      version: g.whiteboardVersion,
+      updatedAt: g.whiteboardUpdatedAt,
+      updatedByName: people.find((p) => p.id === g.whiteboardUpdatedBy)?.name ?? null,
+    },
+    inviteCode: g.inviteCode,
+    defaultSplit,
     members: people.filter((p) => ids.includes(p.id)).map((p) => ({ ...p, balances: toMoney(nets.get(p.id) ?? new Map()) })),
     debts: groupDebts(rows, g.simplifyByDefault),
   };
@@ -124,6 +143,7 @@ groupRoutes.post("/", async (c) => {
     ),
   ]);
   const created = (await db.select().from(groups).where(eq(groups.id, id)))[0]!;
+  await recordActivity(db, { actorId: me, kind: "group_created", recipients: members, groupId: id, data: { groupName: body.name } });
   return c.json({ group: await detail(c, created) });
 });
 
@@ -135,12 +155,28 @@ groupRoutes.get("/:id", async (c) => {
 groupRoutes.patch("/:id", async (c) => {
   const g = await loadGroup(c);
   const body = await readBody(c, updateGroupSchema);
+  let whatsappUrl: string | null | undefined = undefined;
+  if (body.whatsappUrl !== undefined) {
+    whatsappUrl = body.whatsappUrl === null || body.whatsappUrl.trim() === "" ? null : parseWhatsappGroupLink(body.whatsappUrl);
+    if (body.whatsappUrl && body.whatsappUrl.trim() !== "" && whatsappUrl === null) {
+      fail("invalid", "Este link não parece um convite de grupo do WhatsApp (chat.whatsapp.com).", { field: "whatsappUrl" });
+    }
+  }
+  if (body.defaultSplit) {
+    // a divisão padrão só pode citar quem está no grupo
+    const members = new Set(await memberIds(c.var.db, g.id));
+    if (!splitUserIds(body.defaultSplit).every((u) => members.has(u))) {
+      fail("invalid", "A divisão padrão cita alguém que não está no grupo.");
+    }
+  }
   const updated = await c.var.db
     .update(groups)
     .set({
       ...(body.name !== undefined ? { name: body.name } : {}),
       ...(body.groupType !== undefined ? { groupType: body.groupType } : {}),
       ...(body.simplifyByDefault !== undefined ? { simplifyByDefault: body.simplifyByDefault } : {}),
+      ...(whatsappUrl !== undefined ? { whatsappUrl } : {}),
+      ...(body.defaultSplit !== undefined ? { defaultSplit: body.defaultSplit ? JSON.stringify(body.defaultSplit) : null } : {}),
       updatedAt: now(),
       version: sql`${groups.version} + 1`,
     })
@@ -165,6 +201,13 @@ groupRoutes.post("/:id/members", async (c) => {
       db.update(groups).set({ updatedAt: t }).where(eq(groups.id, g.id)),
       ...friendshipInserts(c, target.id, current),
     ]);
+    await recordActivity(db, {
+      actorId: me,
+      kind: "group_joined",
+      recipients: [...current, target.id],
+      groupId: g.id,
+      data: { groupName: g.name, personName: target.name },
+    });
   }
   return c.json({ group: await detail(c, g) });
 });
@@ -204,5 +247,54 @@ groupRoutes.post("/:id/restore", async (c) => {
     .set({ deletedAt: null, deletedBy: null, updatedAt: now(), version: sql`${groups.version} + 1` })
     .where(eq(groups.id, g.id))
     .returning();
+  return c.json({ group: await detail(c, updated[0]!) });
+});
+
+/* ---------- Notas do grupo ---------- */
+
+groupRoutes.put("/:id/notes", async (c) => {
+  const g = await loadGroup(c);
+  const body = await readBody(c, notesSchema);
+  const t = now();
+  const updated = await c.var.db
+    .update(groups)
+    .set({
+      whiteboard: body.text,
+      whiteboardUpdatedAt: t,
+      whiteboardUpdatedBy: c.var.user.id,
+      whiteboardVersion: sql`${groups.whiteboardVersion} + 1`,
+    })
+    .where(and(eq(groups.id, g.id), eq(groups.whiteboardVersion, body.version)))
+    .returning();
+  if (updated.length === 0) {
+    const atual = (await c.var.db.select().from(groups).where(eq(groups.id, g.id)))[0]!;
+    // devolve o texto que ganhou, para a pessoa conciliar com o que escreveu
+    return c.json(
+      {
+        error: "conflict",
+        message: "Alguém salvou as notas enquanto você escrevia. Veja a versão nova antes de salvar.",
+        notes: (await detail(c, atual)).notes,
+      },
+      409,
+    );
+  }
+  return c.json({ group: await detail(c, updated[0]!) });
+});
+
+/* ---------- Link de convite do grupo ---------- */
+
+groupRoutes.post("/:id/invite-link", async (c) => {
+  const g = await loadGroup(c);
+  const updated = await c.var.db
+    .update(groups)
+    .set({ inviteCode: randomToken().slice(0, 22) })
+    .where(eq(groups.id, g.id))
+    .returning();
+  return c.json({ group: await detail(c, updated[0]!) });
+});
+
+groupRoutes.delete("/:id/invite-link", async (c) => {
+  const g = await loadGroup(c);
+  const updated = await c.var.db.update(groups).set({ inviteCode: null }).where(eq(groups.id, g.id)).returning();
   return c.json({ group: await detail(c, updated[0]!) });
 });

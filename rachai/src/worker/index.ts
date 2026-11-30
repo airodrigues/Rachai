@@ -5,6 +5,7 @@ import { getDb } from "./db/client";
 import { HttpError, type AppEnv } from "./lib/http";
 import { authRoutes } from "./routes/auth";
 import { balanceRoutes } from "./routes/balances";
+import { collabRoutes } from "./routes/collab";
 import { expenseRoutes, paymentRoutes } from "./routes/expenses";
 import { groupRoutes } from "./routes/groups";
 import { inviteRoutes } from "./routes/invites";
@@ -36,6 +37,7 @@ api.route("/groups", groupRoutes);
 api.route("/expenses", expenseRoutes);
 api.route("/payments", paymentRoutes);
 api.route("/", balanceRoutes);
+api.route("/", collabRoutes);
 
 const app = new Hono<AppEnv>();
 

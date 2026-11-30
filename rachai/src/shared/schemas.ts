@@ -126,8 +126,23 @@ export const updateGroupSchema = z.object({
   name: nameSchema.optional(),
   groupType: z.enum(GROUP_TYPES).optional(),
   simplifyByDefault: z.boolean().optional(),
+  /** Link de convite do grupo de WhatsApp; `null` desvincula. */
+  whatsappUrl: z.string().max(300).nullable().optional(),
+  /** Divisão sugerida nas próximas despesas do grupo; `null` volta ao padrão (igual). */
+  defaultSplit: splitInputSchema.nullable().optional(),
   version: z.number().int(),
 });
+
+export const notesSchema = z.object({ text: z.string().max(5000), version: z.number().int() });
+
+export const commentSchema = z.object({
+  body: z
+    .string()
+    .transform((s) => s.trim())
+    .pipe(z.string().min(1).max(1000)),
+});
+
+export const settleAllSchema = z.object({ friendId: idSchema, date: dateSchema });
 
 export const addMemberSchema = z.object({ personId: idSchema });
 
@@ -205,8 +220,15 @@ export type GroupSummary = {
 
 export type DebtDto = Debt & { currency: string };
 
+export type GroupNotes = { text: string; version: number; updatedAt: number | null; updatedByName: string | null };
+
 export type GroupDetail = GroupSummary & {
   simplifyByDefault: boolean;
+  whatsappUrl: string | null;
+  notes: GroupNotes;
+  /** Código do link de convite do grupo, se houver um ativo. */
+  inviteCode: string | null;
+  defaultSplit: SplitInput | null;
   members: (Person & { balances: Money[] })[];
   /** Quem deve a quem dentro do grupo. */
   debts: DebtDto[];
@@ -222,3 +244,40 @@ export type FriendDetail = {
   /** O saldo aberto por contexto: fora de grupo (`groupId` nulo) e cada grupo em comum. */
   contexts: { groupId: string | null; groupName: string | null; balances: Money[] }[];
 };
+
+export type CommentDto = { id: string; userId: string; userName: string; body: string; createdAt: number };
+
+export type ActivityKind =
+  | "expense_created"
+  | "expense_updated"
+  | "expense_deleted"
+  | "expense_restored"
+  | "payment_created"
+  | "comment_added"
+  | "group_created"
+  | "group_joined"
+  | "reminder";
+
+export type ActivityData = {
+  description?: string;
+  costMinor?: number;
+  currency?: string;
+  groupName?: string;
+  personName?: string;
+  text?: string;
+};
+
+export type ActivityItem = {
+  id: string;
+  kind: ActivityKind;
+  actor: { id: string; name: string };
+  expenseId: string | null;
+  groupId: string | null;
+  data: ActivityData;
+  createdAt: number;
+  read: boolean;
+};
+
+export type ActivityFeed = { items: ActivityItem[]; unread: number };
+
+export type GroupInviteInfo = { groupId: string; groupName: string; memberCount: number; alreadyMember: boolean };
