@@ -324,6 +324,14 @@ describe("despesa entre amigos, fora de grupo", () => {
     expect((await call("GET", "/api/balances")).status).toBe(401);
   });
 
+  it("recusa identificador com prefixo reservado do servidor", async () => {
+    const base = { paid: { [ale.id]: 9000 }, split: { type: "equal", userIds: [ale.id, bia.id] } };
+    for (const g of ["ao-vivo-abcdefgh", "rec-abcdefgh-2026-11-30", "acerto-abcdefgh", "com espaço 123"]) {
+      const res = await call("POST", "/api/expenses", { cookie: ale.cookie, body: { ...despesa(base), guid: g } });
+      expect(res.status, g).toBe(400);
+    }
+  });
+
   it("recusa data, moeda e valor inválidos", async () => {
     const base = { paid: { [ale.id]: 9000 }, split: { type: "equal", userIds: [ale.id, bia.id] } };
     for (const bad of [{ date: "2026-02-30" }, { date: "30/11/2026" }, { currencyCode: "XXX" }, { costMinor: 0 }, { costMinor: 12.5 }, { description: "   " }]) {
@@ -352,5 +360,31 @@ describe("simplificação de dívidas no grupo", () => {
     expect(viagem.balances).toEqual([{ currency: "BRL", amountMinor: 10000 }]);
     const comBia = await call("GET", "/api/friends/" + bia.id, { cookie: ale.cookie });
     expect(comBia.body.contexts.find((c: any) => c.groupName === "Viagem")).toBeUndefined();
+  });
+});
+
+describe("sair do grupo com contas abertas par a par", () => {
+  it("líquido zero não basta quando ainda há quem deva a quem", async () => {
+    const g = (await call("POST", "/api/groups", { cookie: ale.cookie, body: { name: "Triângulo", memberIds: [bia.id, caio.id] } })).body.group.id;
+    // Bia deve 50 a Alê; Caio deve 50 a Bia: o líquido de Bia é zero, mas ela está nas duas dívidas
+    await call("POST", "/api/expenses", { cookie: ale.cookie, body: despesa({ groupId: g, costMinor: 5000, paid: { [ale.id]: 5000 }, split: { type: "exact", amounts: { [bia.id]: 5000 } } }) });
+    await call("POST", "/api/expenses", { cookie: bia.cookie, body: despesa({ groupId: g, costMinor: 5000, paid: { [bia.id]: 5000 }, split: { type: "exact", amounts: { [caio.id]: 5000 } } }) });
+    const sair = await call("DELETE", "/api/groups/" + g + "/members/" + bia.id, { cookie: bia.cookie });
+    expect(sair.status).toBe(409);
+  });
+});
+
+describe("acertar tudo ao mesmo tempo", () => {
+  it("dois toques simultâneos não invertem o saldo", async () => {
+    const eva = await addAndJoin(ale.cookie, { name: "Eva", phone: "11987650130" });
+    await call("POST", "/api/expenses", { cookie: ale.cookie, body: despesa({ costMinor: 8000, paid: { [ale.id]: 8000 }, split: { type: "equal", userIds: [ale.id, eva.id] } }) });
+    const [a, b] = await Promise.all([
+      call("POST", "/api/payments/settle-all", { cookie: ale.cookie, body: { friendId: eva.id, date: HOJE } }),
+      call("POST", "/api/payments/settle-all", { cookie: eva.cookie, body: { friendId: ale.id, date: HOJE } }),
+    ]);
+    expect([a.status, b.status].every((s) => s === 200 || s === 400)).toBe(true);
+    expect((await call("GET", "/api/friends/" + eva.id, { cookie: ale.cookie })).body.balances).toEqual([]);
+    const acertos = (await call("GET", "/api/expenses?friendId=" + eva.id, { cookie: ale.cookie })).body.expenses.filter((e: any) => e.isPayment);
+    expect(acertos).toHaveLength(1);
   });
 });

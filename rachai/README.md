@@ -55,6 +55,7 @@ Nada disto foi executado; são os passos para quando você quiser publicar em `r
    npm run deploy
    ```
 5. Abra o endereço, crie a sua conta com o código de instalação e convide as pessoas.
+6. Depois de criar a sua conta, apague o código: `npx wrangler secret delete SETUP_TOKEN`. Enquanto ele existir, quem o descobrir pode trocar a senha do dono. Recoloque só se precisar recuperar o acesso.
 
 Se você esquecer a senha do dono, há uma saída de emergência: `POST /api/setup/recover` com `{ "token": "<SETUP_TOKEN>", "password": "<senha nova>" }`.
 

@@ -44,7 +44,7 @@ export class LiveSplit extends DurableObject<Env> {
   /** Marca ou desmarca um item para uma pessoa. */
   async claim(itemId: string, userId: string, on: boolean): Promise<LiveState | null> {
     const state = await this.read();
-    if (!state || state.closedExpenseId) return state;
+    if (!state || state.closedExpenseId || state.frozen) return state;
     const item = state.items.find((i) => i.id === itemId);
     if (!item) return state;
     const set = new Set(item.claimedBy);
@@ -56,22 +56,41 @@ export class LiveSplit extends DurableObject<Env> {
 
   async addItem(item: BillItem): Promise<LiveState | null> {
     const state = await this.read();
-    if (!state || state.closedExpenseId) return state;
+    if (!state || state.closedExpenseId || state.frozen) return state;
     state.items.push(item);
     return this.write(state);
   }
 
   async removeItem(itemId: string): Promise<LiveState | null> {
     const state = await this.read();
-    if (!state || state.closedExpenseId) return state;
+    if (!state || state.closedExpenseId || state.frozen) return state;
     state.items = state.items.filter((i) => i.id !== itemId);
     return this.write(state);
   }
 
   async addParticipant(person: LiveParticipant): Promise<LiveState | null> {
     const state = await this.read();
-    if (!state || state.closedExpenseId) return state;
+    if (!state || state.closedExpenseId || state.frozen) return state;
     if (!state.participants.some((p) => p.id === person.id)) state.participants.push(person);
+    return this.write(state);
+  }
+
+  /**
+   * Congela a conta e devolve o estado sobre o qual a despesa será calculada. A partir
+   * daqui nenhuma marcação entra, então o que todos veem é o que foi gravado.
+   */
+  async freeze(): Promise<LiveState | null> {
+    const state = await this.read();
+    if (!state || state.closedExpenseId) return state;
+    state.frozen = true;
+    return this.write(state);
+  }
+
+  /** O fechamento não foi adiante (item sem dono, por exemplo): a conta volta a aceitar marcações. */
+  async unfreeze(): Promise<LiveState | null> {
+    const state = await this.read();
+    if (!state || state.closedExpenseId) return state;
+    state.frozen = false;
     return this.write(state);
   }
 
@@ -79,6 +98,7 @@ export class LiveSplit extends DurableObject<Env> {
     const state = await this.read();
     if (!state) return null;
     if (!state.closedExpenseId) state.closedExpenseId = expenseId;
+    state.frozen = false;
     return this.write(state);
   }
 

@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { normalizePhone } from "../../shared/phone";
 import { loginSchema } from "../../shared/schemas";
-import { hashPassword, verifyPassword } from "../auth/password";
+import { hashPassword, itersFromEnv, verifyPassword } from "../auth/password";
 import { createSession, destroySession, readSession } from "../auth/session";
 import { users } from "../db/schema";
 import { fail, readBody, type AppEnv } from "../lib/http";
@@ -21,15 +21,29 @@ authRoutes.post("/login", async (c) => {
   const user = phone ? (await c.var.db.select().from(users).where(eq(users.phone, phone)).limit(1))[0] : undefined;
 
   if (!user || !user.passwordHash || !user.passwordSalt || !user.passwordIters) {
-    // Gasta o mesmo tempo de uma verificação real, para a resposta não revelar se o número existe.
-    await hashPassword(body.password, 1000);
+    // Gasta o mesmo que uma verificação real, para o tempo de resposta não revelar se o número existe.
+    await hashPassword(body.password, itersFromEnv(c.env));
     fail("unauthorized", BAD_CREDENTIALS);
   }
 
+  // A tentativa é contada antes de conferir a senha, numa única instrução: assim, várias
+  // tentativas em paralelo não leem todas o contador zerado nem desfazem o bloqueio umas
+  // das outras. Bloqueio vencido zera a contagem; a quinta tentativa seguida já bloqueia.
   const t = now();
-  if (user.lockedUntil && user.lockedUntil > t) {
+  const reserved = await c.env.DB.prepare(
+    `UPDATE users SET
+       failed_logins = CASE WHEN locked_until IS NOT NULL AND locked_until <= ?1 THEN 1 ELSE failed_logins + 1 END,
+       locked_until = CASE
+         WHEN (CASE WHEN locked_until IS NOT NULL AND locked_until <= ?1 THEN 1 ELSE failed_logins + 1 END) >= ?2 THEN ?3
+         ELSE NULL END
+     WHERE id = ?4 AND (locked_until IS NULL OR locked_until <= ?1)
+     RETURNING failed_logins`,
+  )
+    .bind(t, MAX_FAILURES, t + LOCK_MS, user.id)
+    .first<{ failed_logins: number }>();
+  if (!reserved) {
     fail("locked", "Muitas tentativas. Tente de novo em alguns minutos.", {
-      retryAfterSeconds: Math.ceil((user.lockedUntil - t) / 1000),
+      retryAfterSeconds: Math.max(1, Math.ceil(((user.lockedUntil ?? t + LOCK_MS) - t) / 1000)),
     });
   }
 
@@ -38,20 +52,9 @@ authRoutes.post("/login", async (c) => {
     salt: user.passwordSalt,
     iters: user.passwordIters,
   });
+  if (!ok) fail("unauthorized", BAD_CREDENTIALS);
 
-  if (!ok) {
-    const failures = user.failedLogins + 1;
-    const locked = failures >= MAX_FAILURES;
-    await c.var.db
-      .update(users)
-      .set({ failedLogins: locked ? 0 : failures, lockedUntil: locked ? t + LOCK_MS : null })
-      .where(eq(users.id, user.id));
-    fail("unauthorized", BAD_CREDENTIALS);
-  }
-
-  if (user.failedLogins !== 0 || user.lockedUntil !== null) {
-    await c.var.db.update(users).set({ failedLogins: 0, lockedUntil: null }).where(eq(users.id, user.id));
-  }
+  await c.var.db.update(users).set({ failedLogins: 0, lockedUntil: null }).where(eq(users.id, user.id));
   await createSession(c, user.id);
   return c.json({ user: toMe(user) });
 });

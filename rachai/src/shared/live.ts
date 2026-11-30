@@ -20,6 +20,8 @@ export type LiveState = {
   participants: LiveParticipant[];
   /** Preenchido quando a sessão é fechada e vira despesa. */
   closedExpenseId: string | null;
+  /** Fechamento em andamento: ninguém marca mais nada enquanto a despesa é gravada. */
+  frozen?: boolean;
   createdAt: number;
 };
 

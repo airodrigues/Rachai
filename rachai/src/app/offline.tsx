@@ -1,6 +1,6 @@
 import { dehydrate, hydrate, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { del, get, set } from "idb-keyval";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ExpenseInput } from "../shared/schemas";
 import { api, ApiError } from "./api";
 import { enqueue, flush, type OutboxStore, type Pending, type SendResult } from "../shared/outbox";
@@ -78,11 +78,23 @@ async function enviar(body: ExpenseInput): Promise<SendResult> {
  */
 export function useOutbox(): number {
   const [pendentes, setPendentes] = useState(0);
+  const enviando = useRef(false);
   const refresh = useRefreshLedger();
   const avisar = useToast();
   const qc = useQueryClient();
 
   const tentar = useCallback(async () => {
+    // um envio de cada vez: dois ao mesmo tempo mandariam a mesma despesa em paralelo
+    if (enviando.current) return;
+    enviando.current = true;
+    try {
+      await rodar();
+    } finally {
+      enviando.current = false;
+    }
+  }, []);
+
+  const rodar = useCallback(async () => {
     const antes = (await store.read()).length;
     if (antes === 0) {
       setPendentes(0);

@@ -151,3 +151,19 @@ describe("perfil", () => {
     await db().prepare("UPDATE users SET failed_logins = 0, locked_until = NULL").run();
   });
 });
+
+describe("bloqueio com tentativas em paralelo", () => {
+  it("doze senhas erradas ao mesmo tempo não passam de cinco verificações", async () => {
+    await db().prepare("UPDATE users SET failed_logins = 0, locked_until = NULL").run();
+    const tentativas = await Promise.all(
+      Array.from({ length: 12 }, (_, i) => call("POST", "/api/auth/login", { body: { phone: OWNER.phone, password: "errada" + i } })),
+    );
+    const verificadas = tentativas.filter((r) => r.status === 401).length;
+    const barradas = tentativas.filter((r) => r.status === 423).length;
+    expect(verificadas).toBeLessThanOrEqual(5);
+    expect(verificadas + barradas).toBe(12);
+    const certa = await call("POST", "/api/auth/login", { body: { phone: OWNER.phone, password: OWNER.password } });
+    expect(certa.status).toBe(423);
+    await db().prepare("UPDATE users SET failed_logins = 0, locked_until = NULL").run();
+  });
+});

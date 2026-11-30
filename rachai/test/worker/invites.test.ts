@@ -168,3 +168,21 @@ describe("redefinição de senha", () => {
     expect(res.status).toBe(403);
   });
 });
+
+describe("convite não pode ser gerado por quem só virou amigo", () => {
+  it("outra pessoa adiciona o mesmo celular, vira amiga, mas não consegue criar a senha no lugar dela", async () => {
+    const owner = await ownerCookie();
+    const nina = await call("POST", "/api/people", { cookie: owner, body: { name: "Nina", phone: "11987650020" } });
+    const oto = await addAndJoin(owner, { name: "Oto", phone: "11987650021" });
+
+    const mesma = await call("POST", "/api/people", { cookie: oto.cookie, body: { name: "Nina", phone: "(11) 98765-0020" } });
+    expect(mesma.body.person.id).toBe(nina.body.person.id);
+    const tentativa = await call("POST", "/api/people/" + nina.body.person.id + "/invite", { cookie: oto.cookie });
+    expect(tentativa.status).toBe(403);
+    expect(tentativa.body.url).toBeUndefined();
+
+    // quem adicionou a pessoa continua podendo convidar
+    const legitimo = await call("POST", "/api/people/" + nina.body.person.id + "/invite", { cookie: owner });
+    expect(legitimo.status).toBe(200);
+  });
+});

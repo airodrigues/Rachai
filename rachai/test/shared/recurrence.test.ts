@@ -57,3 +57,14 @@ describe("toCsv", () => {
     expect(toCsv([["=SOMA(A1)", "+55", "@x", "-comando", -12.5]])).toBe("﻿'=SOMA(A1);'+55;'@x;'-comando;-12,5\r\n");
   });
 });
+
+describe("firstOccurrenceAfter", () => {
+  it("pula tudo que já passou e devolve a primeira data depois de hoje", async () => {
+    const { firstOccurrenceAfter } = await import("../../src/shared/recurrence");
+    expect(firstOccurrenceAfter("2026-10-31", "monthly", "2026-11-30")).toBe("2026-12-31");
+    expect(firstOccurrenceAfter("2026-10-31", "monthly", "2026-11-29")).toBe("2026-11-30");
+    expect(firstOccurrenceAfter("2020-01-01", "weekly", "2026-11-30")! > "2026-11-30").toBe(true);
+    expect(firstOccurrenceAfter("2030-01-15", "yearly", "2026-11-30")).toBe("2031-01-15");
+    expect(firstOccurrenceAfter("2026-10-31", "never", "2026-11-30")).toBeNull();
+  });
+});

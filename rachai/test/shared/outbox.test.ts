@@ -77,3 +77,17 @@ describe("fila de despesas sem conexão", () => {
     expect(chamadas).toBe(0);
   });
 });
+
+describe("fila offline durante um envio", () => {
+  it("despesa enfileirada enquanto outra é enviada continua na fila", async () => {
+    const store = memoria();
+    await enqueue(store, despesa("guid-0001"));
+    const r = await flush(store, async () => {
+      await enqueue(store, despesa("guid-0002"));
+      return "sent";
+    });
+    expect(r.sent).toBe(1);
+    expect(r.left).toBe(1);
+    expect(store.items.map((p) => p.guid)).toEqual(["guid-0002"]);
+  });
+});

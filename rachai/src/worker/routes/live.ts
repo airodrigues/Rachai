@@ -35,6 +35,7 @@ export async function loadLive(c: Ctx, id: string): Promise<LiveState> {
 
 function ensureOpen(state: LiveState): void {
   if (state.closedExpenseId) fail("gone", "Esta divisão já foi fechada.");
+  if (state.frozen) fail("conflict", "A conta está sendo fechada agora.");
 }
 
 function ensureCreator(c: Ctx, state: LiveState): void {
@@ -127,8 +128,15 @@ liveRoutes.post("/:id/people", async (c) => {
   ensureOpen(state);
   ensureCreator(c, state);
   const body = await readBody(c, livePersonSchema);
-  const { person } = await addPersonFor(c, body);
   const db = c.var.db;
+  if (state.groupId) {
+    // a sessão dura até 24 horas: o grupo pode ter sido excluído, ou quem criou pode ter saído
+    const g = (await db.select().from(groups).where(eq(groups.id, state.groupId)).limit(1))[0];
+    if (!g || g.deletedAt !== null || !(await isMember(db, state.groupId, c.var.user.id))) {
+      fail("forbidden", "Você não está mais neste grupo.");
+    }
+  }
+  const { person } = await addPersonFor(c, body);
   if (state.groupId && !(await isMember(db, state.groupId, person.id))) {
     const t = now();
     const current = await memberIds(db, state.groupId);
@@ -148,12 +156,18 @@ liveRoutes.post("/:id/people", async (c) => {
 /** Fecha a conta: confere que tudo tem dono, calcula e grava a despesa. Repetir devolve a mesma despesa. */
 liveRoutes.post("/:id/close", async (c) => {
   const id = c.req.param("id");
-  const state = await loadLive(c, id);
-  ensureCreator(c, state);
+  const seen = await loadLive(c, id);
+  ensureCreator(c, seen);
+  if (seen.closedExpenseId) return c.json({ expenseId: seen.closedExpenseId });
+
+  // congela antes de calcular: marcação que chegar agora é recusada, em vez de ficar de fora da despesa
+  const stub = liveStub(c.env, id);
+  const state = sent(await stub.freeze());
   if (state.closedExpenseId) return c.json({ expenseId: state.closedExpenseId });
 
   const result = computeItemized(state.items, state.adjustments);
   if (!result.ok) {
+    await stub.unfreeze();
     if (result.error === "unclaimed") {
       const names = state.items.filter((i) => result.itemIds?.includes(i.id)).map((i) => i.name);
       fail("invalid", `Ainda falta alguém marcar: ${names.join(", ")}.`, { itemIds: result.itemIds });
@@ -163,15 +177,23 @@ liveRoutes.post("/:id/close", async (c) => {
 
   const db = c.var.db;
   const guid = `ao-vivo-${id}`;
-  const existing = (await db.select({ id: expenses.id }).from(expenses).where(eq(expenses.guid, guid)).limit(1))[0];
-  let expenseId = existing?.id;
+  const findExisting = async () =>
+    (await db.select({ id: expenses.id, creationMethod: expenses.creationMethod }).from(expenses).where(eq(expenses.guid, guid)).limit(1))[0];
+  const existing = await findExisting();
+  let expenseId = existing?.creationMethod === "live_split" ? existing.id : undefined;
   if (!expenseId) {
     const participants = [...new Set([state.payerId, ...Object.keys(result.owed)])];
-    await checkContext(c, state.groupId, participants);
+    try {
+      await checkContext(c, state.groupId, participants);
+    } catch (err) {
+      await stub.unfreeze();
+      throw err;
+    }
     const split: ItemizedSplit = { type: "itemized", items: state.items, adjustments: state.adjustments };
     const t = now();
     expenseId = newId();
-    await db.batch([
+    try {
+      await db.batch([
       db.insert(expenses).values({
         id: expenseId,
         guid,
@@ -196,9 +218,18 @@ liveRoutes.post("/:id/close", async (c) => {
           owedMinor: result.owed[userId] ?? 0,
         }),
       ),
-    ]);
-    await announce(c, expenseId, "expense_created");
+      ]);
+      await announce(c, expenseId, "expense_created");
+    } catch (err) {
+      // dois fechamentos ao mesmo tempo: o outro já gravou a despesa desta sessão
+      const other = String(err).includes("UNIQUE") ? await findExisting() : undefined;
+      if (other?.creationMethod !== "live_split") {
+        await stub.unfreeze();
+        throw err;
+      }
+      expenseId = other.id;
+    }
   }
-  await liveStub(c.env, id).close(expenseId);
+  await stub.close(expenseId);
   return c.json({ expenseId });
 });

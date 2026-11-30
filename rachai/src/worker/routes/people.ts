@@ -93,9 +93,17 @@ peopleRoutes.post("/:id/invite", async (c) => {
   if (!target.phone) fail("invalid", "Cadastre o celular desta pessoa para poder convidá-la.");
 
   const kind: InviteKind = target.registrationStatus === "confirmed" ? "reset" : "invite";
-  if (kind === "reset") {
-    const allowed = !target.isOwner && (me.isOwner || target.createdBy === me.id);
-    if (!allowed) fail("forbidden", "Só quem adicionou esta pessoa pode enviar um link de nova senha.");
+  // Quem gera o link o vê e poderia abri-lo no lugar da pessoa. Por isso tanto o convite
+  // quanto a redefinição ficam restritos a quem adicionou aquela pessoa e ao dono: virar
+  // amigo de alguém (o que não pede aceite) não dá o direito de criar a senha dela.
+  const allowed = !target.isOwner && (me.isOwner || target.createdBy === me.id);
+  if (!allowed) {
+    fail(
+      "forbidden",
+      kind === "reset"
+        ? "Só quem adicionou esta pessoa pode enviar um link de nova senha."
+        : "Só quem adicionou esta pessoa pode enviar o convite.",
+    );
   }
 
   const token = randomToken();

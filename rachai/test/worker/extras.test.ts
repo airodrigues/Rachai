@@ -1,6 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
-import { runRecurrences } from "../../src/worker/lib/recurrence";
+import { runRecurrences, todayInBrazil } from "../../src/worker/lib/recurrence";
 import { addAndJoin, call, ORIGIN, ownerCookie } from "./helpers";
 
 let ale: { id: string; cookie: string };
@@ -38,29 +38,29 @@ describe("despesa recorrente", () => {
       groupId: casa,
       description: "Aluguel",
       costMinor: 200000,
-      date: "2026-10-31",
+      date: "2030-10-31",
       repeatInterval: "monthly",
       paid: { [ale.id]: 200000 },
       split: { type: "equal", userIds: [ale.id, bia.id] },
     });
     expect(res.status).toBe(200);
     aluguel = res.body.expense.id;
-    expect(res.body.expense).toMatchObject({ repeatInterval: "monthly", nextRepeatDate: "2026-11-30", repeatOf: null });
+    expect(res.body.expense).toMatchObject({ repeatInterval: "monthly", nextRepeatDate: "2030-11-30", repeatOf: null });
   });
 
   it("gera todas as vencidas, uma vez só, e rodar de novo não duplica", async () => {
-    expect(await runRecurrences(env, "2026-11-29")).toBe(0);
-    expect(await runRecurrences(env, "2027-01-02")).toBe(2);
-    expect(await runRecurrences(env, "2027-01-02")).toBe(0);
+    expect(await runRecurrences(env, "2030-11-29")).toBe(0);
+    expect(await runRecurrences(env, "2031-01-02")).toBe(2);
+    expect(await runRecurrences(env, "2031-01-02")).toBe(0);
 
     const lista = (await call("GET", "/api/expenses?groupId=" + casa, { cookie: bia.cookie })).body.expenses.filter((e: any) => e.description === "Aluguel");
-    expect(lista.map((e: any) => e.date).sort()).toEqual(["2026-10-31", "2026-11-30", "2026-12-31"]);
-    const copia = lista.find((e: any) => e.date === "2026-12-31");
+    expect(lista.map((e: any) => e.date).sort()).toEqual(["2030-10-31", "2030-11-30", "2030-12-31"]);
+    const copia = lista.find((e: any) => e.date === "2030-12-31");
     expect(copia).toMatchObject({ repeatOf: aluguel, repeatInterval: "never", costMinor: 200000 });
     expect(copia.shares.find((s: any) => s.userId === bia.id).owedMinor).toBe(100000);
 
     const original = (await call("GET", "/api/expenses/" + aluguel, { cookie: ale.cookie })).body.expense;
-    expect(original.nextRepeatDate).toBe("2027-01-31");
+    expect(original.nextRepeatDate).toBe("2031-01-31");
     // três aluguéis de 2.000 divididos por dois
     const saldo = (await call("GET", "/api/friends/" + bia.id, { cookie: ale.cookie })).body.balances;
     expect(saldo).toEqual([{ currency: "BRL", amountMinor: 300000 }]);
@@ -68,17 +68,51 @@ describe("despesa recorrente", () => {
 
   it("editar sem falar de repetição mantém; desligar tira a próxima data; excluída para de gerar", async () => {
     const e = (await call("GET", "/api/expenses/" + aluguel, { cookie: ale.cookie })).body.expense;
-    const corpo = { guid: e.guid, description: "Aluguel", costMinor: 200000, currencyCode: "BRL", date: "2026-10-31", paid: { [ale.id]: 200000 }, split: { type: "equal", userIds: [ale.id, bia.id] } };
+    const corpo = { guid: e.guid, description: "Aluguel", costMinor: 200000, currencyCode: "BRL", date: "2030-10-31", paid: { [ale.id]: 200000 }, split: { type: "equal", userIds: [ale.id, bia.id] } };
     const mantem = await call("PUT", "/api/expenses/" + aluguel, { cookie: ale.cookie, body: { ...corpo, version: e.version } });
-    expect(mantem.body.expense).toMatchObject({ repeatInterval: "monthly", nextRepeatDate: "2027-01-31" });
+    expect(mantem.body.expense).toMatchObject({ repeatInterval: "monthly", nextRepeatDate: "2031-01-31" });
 
     await call("DELETE", "/api/expenses/" + aluguel, { cookie: ale.cookie });
-    expect(await runRecurrences(env, "2027-03-01")).toBe(0);
+    expect(await runRecurrences(env, "2031-03-01")).toBe(0);
     const volta = await call("POST", "/api/expenses/" + aluguel + "/restore", { cookie: ale.cookie });
 
     const desliga = await call("PUT", "/api/expenses/" + aluguel, { cookie: ale.cookie, body: { ...corpo, repeatInterval: "never", version: volta.body.expense.version } });
     expect(desliga.body.expense).toMatchObject({ repeatInterval: "never", nextRepeatDate: null });
-    expect(await runRecurrences(env, "2027-03-01")).toBe(0);
+    expect(await runRecurrences(env, "2031-03-01")).toBe(0);
+  });
+});
+
+describe("recorrência nunca preenche o passado", () => {
+  it("despesa antiga com repetição ligada só agenda daqui para a frente", async () => {
+    const hoje = todayInBrazil();
+    const res = await lancar(ale.cookie, {
+      description: "Academia",
+      costMinor: 9000,
+      date: "2020-01-31",
+      repeatInterval: "monthly",
+      paid: { [ale.id]: 9000 },
+      split: { type: "equal", userIds: [ale.id, bia.id] },
+    });
+    expect(res.body.expense.nextRepeatDate > hoje).toBe(true);
+    expect(await runRecurrences(env, hoje)).toBe(0);
+    const copias = (await call("GET", "/api/expenses", { cookie: ale.cookie })).body.expenses.filter((e: any) => e.description === "Academia");
+    expect(copias).toHaveLength(1);
+  });
+
+  it("trocar o intervalo ou a data de uma recorrente não gera as ocorrências atrasadas do novo ritmo", async () => {
+    const hoje = todayInBrazil();
+    const e = (await call("GET", "/api/expenses", { cookie: ale.cookie })).body.expenses.find((x: any) => x.description === "Academia");
+    const corpo = { guid: e.guid, description: "Academia", costMinor: 9000, currencyCode: "BRL", paid: { [ale.id]: 9000 }, split: { type: "equal", userIds: [ale.id, bia.id] } };
+
+    const semanal = await call("PUT", "/api/expenses/" + e.id, { cookie: ale.cookie, body: { ...corpo, date: "2020-01-31", repeatInterval: "weekly", version: e.version } });
+    expect(semanal.status).toBe(200);
+    expect(semanal.body.expense.nextRepeatDate > hoje).toBe(true);
+
+    const outroDia = await call("PUT", "/api/expenses/" + e.id, { cookie: ale.cookie, body: { ...corpo, date: "2020-01-10", repeatInterval: "weekly", version: semanal.body.expense.version } });
+    expect(outroDia.body.expense.nextRepeatDate > hoje).toBe(true);
+
+    expect(await runRecurrences(env, hoje)).toBe(0);
+    await call("DELETE", "/api/expenses/" + e.id, { cookie: ale.cookie });
   });
 });
 
@@ -118,7 +152,7 @@ describe("totais do grupo", () => {
     expect(res.status).toBe(200);
     const brl = res.body.currencies.find((c: any) => c.currency === "BRL");
     expect(brl.totalMinor).toBe(3 * 200000 + 9001);
-    expect(brl.byMonth.map((m: any) => m.month)).toEqual(["2026-10", "2026-11", "2026-12"]);
+    expect(brl.byMonth.map((m: any) => m.month)).toEqual(["2026-11", "2030-10", "2030-11", "2030-12"]);
     expect(brl.byCategory[0]).toEqual({ categoryId: "geral", amountMinor: 609001 });
     const somaDevido = brl.byPerson.reduce((s: number, p: any) => s + p.owedMinor, 0);
     expect(somaDevido).toBe(brl.totalMinor);

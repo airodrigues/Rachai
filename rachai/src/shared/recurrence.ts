@@ -66,3 +66,16 @@ export function dueOccurrences(
   }
   return { dates, next: cursor };
 }
+
+/**
+ * A primeira ocorrência depois de hoje. Usada ao ligar a repetição ou mudar a data
+ * ou o intervalo: a repetição vale daqui para a frente e nunca preenche o passado.
+ */
+export function firstOccurrenceAfter(dateISO: string, interval: RepeatInterval, todayISO: string): string | null {
+  if (interval === "never") return null;
+  const anchor = dayOf(dateISO);
+  let cursor = nextOccurrence(dateISO, interval, anchor);
+  // teto de segurança: mesmo uma despesa diária de 30 anos atrás termina
+  for (let i = 0; cursor <= todayISO && i < 12_000; i++) cursor = nextOccurrence(cursor, interval, anchor);
+  return cursor;
+}

@@ -33,15 +33,18 @@ export async function flush(
 ): Promise<{ sent: number; rejected: Pending[]; left: number }> {
   const items = await store.read();
   const rejected: Pending[] = [];
+  const done = new Set<string>();
   let sent = 0;
-  let i = 0;
-  for (; i < items.length; i++) {
-    const result = await send(items[i]!.body);
+  for (const item of items) {
+    const result = await send(item.body);
     if (result === "offline") break;
+    done.add(item.guid);
     if (result === "sent") sent++;
-    else rejected.push(items[i]!);
+    else rejected.push(item);
   }
-  const left = items.slice(i);
-  if (i > 0) await store.write(left);
+  // Relê antes de gravar: uma despesa pode ter entrado na fila durante o envio, e
+  // gravar a lista lida no começo a apagaria. Sai só o que foi mesmo processado.
+  const left = (await store.read()).filter((p) => !done.has(p.guid));
+  if (done.size > 0) await store.write(left);
   return { sent, rejected, left: left.length };
 }

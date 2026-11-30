@@ -99,6 +99,13 @@ export const GROUP_TYPES = ["home", "trip", "couple", "friends", "event", "other
 export type GroupType = (typeof GROUP_TYPES)[number];
 
 const idSchema = z.string().min(1).max(64);
+/** Identificador gerado por quem cria. Os prefixos usados pelo próprio servidor são reservados. */
+const guidSchema = z
+  .string()
+  .min(8)
+  .max(64)
+  .regex(/^[A-Za-z0-9_-]+$/)
+  .refine((g) => !/^(rec-|ao-vivo-|acerto-)/.test(g));
 const amountSchema = z.number().int().min(0).max(MAX_MINOR);
 const amountMapSchema = z.record(idSchema, amountSchema);
 
@@ -149,7 +156,7 @@ export const settleAllSchema = z.object({ friendId: idSchema, date: dateSchema }
 export const addMemberSchema = z.object({ personId: idSchema });
 
 export const expenseInputSchema = z.object({
-  guid: z.string().min(8).max(64),
+  guid: guidSchema,
   groupId: idSchema.nullable().optional(),
   description: z
     .string()
@@ -171,7 +178,7 @@ export const expenseInputSchema = z.object({
 export type ExpenseInput = z.input<typeof expenseInputSchema>;
 
 export const paymentInputSchema = z.object({
-  guid: z.string().min(8).max(64),
+  guid: guidSchema,
   groupId: idSchema.nullable().optional(),
   fromUserId: idSchema,
   toUserId: idSchema,
@@ -226,7 +233,12 @@ export type GroupTotals = {
   }[];
 };
 
-export type ExpenseList = { expenses: ExpenseDto[]; people: Person[] };
+export type ExpenseList = {
+  expenses: ExpenseDto[];
+  people: Person[];
+  /** A lista mostra só as mais recentes; há despesas mais antigas que ficaram de fora. */
+  truncated: boolean;
+};
 
 export type GroupSummary = {
   id: string;

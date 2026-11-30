@@ -158,7 +158,10 @@ export function GroupPage({ me }: { me: Me }) {
           {t.grupo.semDespesasTexto}
         </EmptyState>
       ) : (
-        <ExpenseRows expenses={expenses.data.expenses} people={expenses.data.people} me={me.id} />
+        <>
+          <ExpenseRows expenses={expenses.data.expenses} people={expenses.data.people} me={me.id} />
+          {expenses.data.truncated && <p className="pagina__bloco pequeno texto-2">{t.despesa.cortada}</p>}
+        </>
       )}
 
       <SettleSheet

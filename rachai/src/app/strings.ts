@@ -207,6 +207,7 @@ export const t = {
     sobram: (v: string) => `Passou ${v}`,
     escolhaAlguem: "Escolha pelo menos uma pessoa.",
     ajustePassa: "Os ajustes passam do total.",
+    cortada: "Aqui aparecem as 300 despesas mais recentes. As mais antigas continuam contando no saldo e saem na planilha exportada.",
     salvar: "Salvar despesa",
     salva: "Despesa salva",
     pagou: (quem: string, v: string) => `${quem} pagou ${v}`,

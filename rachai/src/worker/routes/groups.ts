@@ -217,8 +217,11 @@ groupRoutes.delete("/:id/members/:userId", async (c) => {
   const db = c.var.db;
   const userId = c.req.param("userId");
   if (!(await isMember(db, g.id, userId))) fail("not_found", "Esta pessoa não está no grupo.");
-  const nets = netsByUser(await rowsOfGroup(db, g.id));
-  if (toMoney(nets.get(userId) ?? new Map()).length > 0) {
+  const groupRows = await rowsOfGroup(db, g.id);
+  const nets = netsByUser(groupRows);
+  // líquido zerado não basta: quem deve 10 a um e tem 10 a receber de outro ainda tem contas abertas
+  const hasDebts = groupDebts(groupRows, g.simplifyByDefault).some((d) => d.from === userId || d.to === userId);
+  if (hasDebts || toMoney(nets.get(userId) ?? new Map()).length > 0) {
     fail("conflict", "Só dá para sair do grupo com o saldo zerado. Acerte as contas primeiro.");
   }
   await db.batch([

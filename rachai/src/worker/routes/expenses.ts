@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { DEFAULT_CATEGORY, PAYMENT_CATEGORY } from "../../shared/categories";
 import { formatMoney } from "../../shared/money";
-import { dayOf, nextOccurrence } from "../../shared/recurrence";
+import { firstOccurrenceAfter } from "../../shared/recurrence";
 import {
   expenseInputSchema,
   paymentInputSchema,
@@ -14,8 +14,9 @@ import { computeSplit, validatePaid, type SplitError } from "../../shared/split"
 import { requireUser } from "../auth/middleware";
 import { expenses, groups, shares, type ExpenseRow } from "../db/schema";
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
-import { newId, now } from "../lib/ids";
+import { newId, now, sha256Hex } from "../lib/ids";
 import { recordActivity } from "../lib/activity";
+import { todayInBrazil } from "../lib/recurrence";
 import { expensesWithShares, isMember, memberIds, pairBalances, peopleByIds } from "../lib/ledger";
 import { areFriends } from "../lib/people";
 
@@ -23,6 +24,8 @@ export const expenseRoutes = new Hono<AppEnv>();
 expenseRoutes.use(requireUser);
 
 type ShareValues = { userId: string; paidMinor: number; owedMinor: number };
+
+const LIST_LIMIT = 300;
 
 function splitMessage(error: SplitError, diff: number | undefined, currency: string, what: "pago" | "dividido"): string {
   const money = (n: number) => formatMoney(Math.abs(n), currency);
@@ -80,12 +83,18 @@ export async function loadVisible(c: Ctx, id: string): Promise<{ expense: Expens
 }
 
 /** Avisa no feed todos os envolvidos na despesa e, se for de grupo, os membros do grupo. */
-export async function announce(c: Ctx, expenseId: string, kind: ActivityKind, extra: { text?: string } = {}): Promise<void> {
+export async function announce(
+  c: Ctx,
+  expenseId: string,
+  kind: ActivityKind,
+  extra: { text?: string } = {},
+  alsoNotify: string[] = [],
+): Promise<void> {
   const db = c.var.db;
   const e = (await db.select().from(expenses).where(eq(expenses.id, expenseId)).limit(1))[0];
   if (!e) return;
   const shareRows = await db.select({ userId: shares.userId }).from(shares).where(eq(shares.expenseId, expenseId));
-  const recipients = new Set(shareRows.map((s) => s.userId));
+  const recipients = new Set([...shareRows.map((s) => s.userId), ...alsoNotify]);
   let groupName: string | undefined;
   if (e.groupId) {
     for (const m of await memberIds(db, e.groupId)) recipients.add(m);
@@ -141,7 +150,7 @@ expenseRoutes.get("/", async (c) => {
     .leftJoin(groups, eq(groups.id, expenses.groupId))
     .where(withDeleted ? where : and(where, isNull(expenses.deletedAt)))
     .orderBy(desc(expenses.date), desc(expenses.createdAt))
-    .limit(300);
+    .limit(LIST_LIMIT);
 
   // despesa de grupo excluído só aparece quando o próprio grupo é consultado
   const visible = rows.filter((r) => groupId || r.groupDeletedAt === null).map((r) => r.expense);
@@ -151,7 +160,7 @@ expenseRoutes.get("/", async (c) => {
     ids.add(e.createdBy);
     for (const s of e.shares) ids.add(s.userId);
   }
-  const body: ExpenseList = { expenses: list, people: await peopleByIds(db, ids) };
+  const body: ExpenseList = { expenses: list, people: await peopleByIds(db, ids), truncated: rows.length === LIST_LIMIT };
   return c.json(body);
 });
 
@@ -186,10 +195,7 @@ expenseRoutes.post("/", async (c) => {
       splitType: body.split.type,
       splitInput: JSON.stringify(body.split),
       repeatInterval: body.repeatInterval ?? "never",
-      nextRepeatDate:
-        body.repeatInterval && body.repeatInterval !== "never"
-          ? nextOccurrence(body.date, body.repeatInterval, dayOf(body.date))
-          : null,
+      nextRepeatDate: firstOccurrenceAfter(body.date, body.repeatInterval ?? "never", todayInBrazil()),
       createdBy: c.var.user.id,
       createdAt: t,
       updatedAt: t,
@@ -212,7 +218,7 @@ expenseRoutes.get("/:id", (c) => reply(c, c.req.param("id")));
 
 expenseRoutes.put("/:id", async (c) => {
   const id = c.req.param("id");
-  const { expense } = await loadVisible(c, id);
+  const { expense, shareRows: before } = await loadVisible(c, id);
   if (expense.deletedAt !== null) fail("gone", "Esta despesa foi excluída. Restaure para poder editar.");
   if (expense.isPayment) fail("invalid", "Acerto não é editável. Exclua e registre de novo.");
   const body = await readBody(c, expenseInputSchema);
@@ -233,14 +239,12 @@ expenseRoutes.put("/:id", async (c) => {
   const me = c.var.user.id;
   const t = now();
   const next = expense.version + 1;
-  // repetição: se a edição não fala nada, fica como estava; se fala, a próxima data é recalculada
+  // Repetição: se intervalo e data não mudaram, a agenda fica como está. Se mudaram, a próxima
+  // ocorrência é a primeira depois de hoje; recalcular a partir da data original faria o
+  // agendador criar de uma vez todas as ocorrências "atrasadas" do novo ritmo.
   const repeatInterval = body.repeatInterval ?? expense.repeatInterval;
-  const nextRepeatDate =
-    body.repeatInterval === undefined
-      ? expense.nextRepeatDate
-      : repeatInterval === "never"
-        ? null
-        : nextOccurrence(body.date, repeatInterval, dayOf(body.date));
+  const sameSchedule = repeatInterval === expense.repeatInterval && body.date === expense.date;
+  const nextRepeatDate = sameSchedule ? expense.nextRepeatDate : firstOccurrenceAfter(body.date, repeatInterval, todayInBrazil());
   // Edição atômica, em SQL direto no D1: as partes só são trocadas se a linha da despesa
   // foi mesmo atualizada por esta requisição. Se outra edição ganhou a corrida, o UPDATE
   // não casa, o guarda `won` fica falso e nada mais muda.
@@ -283,7 +287,8 @@ expenseRoutes.put("/:id", async (c) => {
   if (after.version !== next || after.updatedAt !== t || after.updatedBy !== me) {
     fail("conflict", "Alguém alterou esta despesa enquanto você editava. Confira e tente de novo.");
   }
-  await announce(c, id, "expense_updated");
+  // quem foi tirado da despesa nesta edição também precisa ficar sabendo
+  await announce(c, id, "expense_updated", {}, before.map((s) => s.userId));
   return reply(c, id);
 });
 
@@ -363,18 +368,33 @@ paymentRoutes.post("/settle-all", async (c) => {
   const open = (await pairBalances(db, me)).filter((p) => p.otherId === body.friendId && p.amountMinor !== 0);
   if (open.length === 0) fail("invalid", "Vocês já estão quites.");
 
+  // Marca do estado lido: se outra pessoa acertar ao mesmo tempo, as duas requisições viram
+  // o mesmo saldo e produzem o mesmo `guid`; a segunda esbarra no índice único e não grava.
+  const mine = db.select({ id: shares.expenseId }).from(shares).where(eq(shares.userId, me));
+  const theirs = db.select({ id: shares.expenseId }).from(shares).where(eq(shares.userId, body.friendId));
+  const latest = await db
+    .select({ at: sql<number>`coalesce(max(${expenses.updatedAt}), 0)`, n: sql<number>`count(*)` })
+    .from(expenses)
+    .where(and(inArray(expenses.id, mine), inArray(expenses.id, theirs)));
+  const mark = `${latest[0]?.at ?? 0}:${latest[0]?.n ?? 0}`;
+  const pair = [me, body.friendId].sort().join(":");
+
   const t = now();
   let created = 0;
   for (const p of open) {
     const id = newId();
+    const guid = `acerto-${(await sha256Hex(`${pair}:${p.groupId ?? "-"}:${p.currency}:${p.amountMinor}:${mark}`)).slice(0, 48)}`;
     // saldo positivo: a outra pessoa me deve, então é ela quem paga
     const from = p.amountMinor > 0 ? p.otherId : me;
     const to = p.amountMinor > 0 ? me : p.otherId;
     const amount = Math.abs(p.amountMinor);
-    await db.batch([
+    const already = (await db.select({ id: expenses.id }).from(expenses).where(eq(expenses.guid, guid)).limit(1))[0];
+    if (already) continue;
+    try {
+      await db.batch([
       db.insert(expenses).values({
         id,
-        guid: newId(),
+        guid,
         groupId: p.groupId,
         description: "Acerto",
         costMinor: amount,
@@ -390,7 +410,12 @@ paymentRoutes.post("/settle-all", async (c) => {
       }),
       db.insert(shares).values({ expenseId: id, userId: from, paidMinor: amount, owedMinor: 0 }),
       db.insert(shares).values({ expenseId: id, userId: to, paidMinor: 0, owedMinor: amount }),
-    ]);
+      ]);
+    } catch (err) {
+      // perdeu a corrida para o mesmo acerto feito por outra requisição: já está acertado
+      if (String(err).includes("UNIQUE")) continue;
+      throw err;
+    }
     await announce(c, id, "payment_created");
     created++;
   }
