@@ -99,7 +99,11 @@ export function useLogout() {
   const changed = useSessionChange();
   return useMutation({
     mutationFn: () => api<{ ok: true }>("/auth/logout", { method: "POST" }),
-    onSuccess: () => changed(null),
+    onSuccess: async () => {
+      const { limparDadosLocais } = await import("./offline");
+      await limparDadosLocais();
+      changed(null);
+    },
   });
 }
 

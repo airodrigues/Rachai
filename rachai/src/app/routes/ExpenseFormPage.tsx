@@ -8,6 +8,7 @@ import type { ExpenseDto, ExpenseInput, GroupSummary, Me, Person } from "../../s
 import { computeSplit, SPLIT_TYPES, validatePaid, type SplitInput, type SplitType } from "../../shared/split";
 import { ApiError, mensagemDe } from "../api";
 import { hojeISO } from "../format";
+import { guardarParaDepois } from "../offline";
 import { useExpense, useGroup, useGroupAction, useGroups, usePeople, useSaveExpense } from "../queries";
 import { t } from "../strings";
 import { Avatar, EmptyState, Loading, useToast } from "../ui/bits";
@@ -306,6 +307,13 @@ function ExpenseForm({
       onError: (err) => {
         // em conflito, a despesa é recarregada (o formulário remonta) e a pessoa refaz a edição
         if (err instanceof ApiError && err.status === 409) avisar(t.despesa.conflito, { erro: true });
+        // despesa nova sem rede não se perde: fica na fila do aparelho e sobe sozinha depois
+        if (!expense && err instanceof ApiError && err.code === "network") {
+          void guardarParaDepois(body).then(() => {
+            avisar(t.offline.naFila);
+            voltar();
+          });
+        }
       },
     });
   }
@@ -325,7 +333,7 @@ function ExpenseForm({
       </div>
 
       <form className="formulario" onSubmit={enviar} noValidate>
-        {save.isError && !(save.error instanceof ApiError && save.error.status === 409) && (
+        {save.isError && !(save.error instanceof ApiError && (save.error.status === 409 || (!expense && save.error.code === "network"))) && (
           <p className="aviso" role="alert">{mensagemDe(save.error)}</p>
         )}
 

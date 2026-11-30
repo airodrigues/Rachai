@@ -1,6 +1,7 @@
 import { Activity, CircleUserRound, HeartHandshake, UsersRound, type LucideIcon } from "lucide-react";
 import { NavLink, Outlet } from "react-router";
 import type { Me } from "../../shared/schemas";
+import { useOutbox, useSemRede } from "../offline";
 import { useActivity } from "../queries";
 import { t } from "../strings";
 import { Avatar, Marca } from "../ui/bits";
@@ -15,6 +16,8 @@ const AREAS: { to: string; rotulo: string; Icone: LucideIcon }[] = [
 /** Casca do app logado: abas embaixo no celular, barra lateral a partir de 900 px. */
 export function AppShell({ me }: { me: Me }) {
   const naoLidas = useActivity().data?.unread ?? 0;
+  const pendentes = useOutbox();
+  const semRede = useSemRede();
   const marca = (to: string) =>
     to === "/atividade" && naoLidas > 0 ? <span className="ponto" role="img" aria-label={t.feed.naoLidas(naoLidas)} /> : null;
   return (
@@ -38,6 +41,11 @@ export function AppShell({ me }: { me: Me }) {
 
       <main className="casca__principal">
         <div className="casca__conteudo">
+          {(semRede || pendentes > 0) && (
+            <p className="faixa-rede" role="status">
+              {pendentes > 0 ? t.offline.pendentes(pendentes) : t.offline.semRede}
+            </p>
+          )}
           <Outlet />
         </div>
       </main>

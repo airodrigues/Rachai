@@ -565,3 +565,20 @@
   object-fit: contain;
   background: #fff;
 }
+
+/* ---------- Fase 6: aviso de rede ---------- */
+.faixa-rede {
+  margin: var(--e3) var(--e4) 0;
+  padding: var(--e2) var(--e4);
+  border-radius: var(--raio-controle);
+  background: var(--via-amarela);
+  color: var(--sobre-via);
+  font-weight: 650;
+  font-size: 0.9375rem;
+}
+@media (min-width: 900px) {
+  .faixa-rede {
+    margin-left: 0;
+    margin-right: 0;
+  }
+}

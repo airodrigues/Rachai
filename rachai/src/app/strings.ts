@@ -392,6 +392,13 @@ export const t = {
     botao: "Avisar no Rachaí",
     enviado: "Lembrete enviado",
   },
+  offline: {
+    semRede: "Sem conexão. Você vê o que já estava carregado.",
+    naFila: "Sem conexão: a despesa fica guardada e é enviada quando a internet voltar.",
+    pendentes: (n: number) => (n === 1 ? "1 despesa esperando conexão" : `${n} despesas esperando conexão`),
+    enviadas: (n: number) => (n === 1 ? "1 despesa guardada foi enviada" : `${n} despesas guardadas foram enviadas`),
+    recusada: (d: string) => `A despesa "${d}" não pôde ser enviada e foi descartada. Lance de novo.`,
+  },
 };
 
 export const MOEDAS: { code: string; nome: string }[] = [
