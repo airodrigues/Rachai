@@ -54,8 +54,9 @@
   --largura-lateral: 248px;
 }
 
+/* Escuro quando o aparelho pede e a pessoa não escolheu o claro... */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-tema="claro"]) {
     color-scheme: dark;
 
     --papel: #0e1424;
@@ -87,4 +88,43 @@
     --veu: rgb(4 8 18 / 0.66);
     --sombra-papel: 0 1px 0 rgb(0 0 0 / 0.4), 0 16px 30px -18px rgb(0 0 0 / 0.9);
   }
+}
+
+/* ...e também quando a pessoa escolheu o escuro, seja qual for o aparelho. */
+:root[data-tema="escuro"] {
+  color-scheme: dark;
+
+  --papel: #0e1424;
+  --folha: #161e33;
+  --folha-2: #1b2540;
+  --tinta: #eef1f8;
+  --tinta-2: #a9b3cb;
+  --tinta-3: #7f8aa6;
+  --pauta: #283352;
+  --pauta-forte: #3a4770;
+
+  --caneta: #9db3ff;
+  --caneta-forte: #b9c8ff;
+  --caneta-suave: #223060;
+  --sobre-caneta: #0e1424;
+
+  --via-amarela: #f4dc55;
+  --via-amarela-suave: #3a3620;
+  --via-rosa: #f3a9ba;
+  --via-rosa-suave: #3d2530;
+  --sobre-via: #14213d;
+
+  --receber: #62d39c;
+  --receber-suave: #17352a;
+  --pagar: #ff8f80;
+  --pagar-suave: #40201d;
+
+  --foco: #9db3ff;
+  --veu: rgb(4 8 18 / 0.66);
+  --sombra-papel: 0 1px 0 rgb(0 0 0 / 0.4), 0 16px 30px -18px rgb(0 0 0 / 0.9);
+}
+
+/* Claro por escolha: avisa o navegador para desenhar campos e barras de rolagem claros. */
+:root[data-tema="claro"] {
+  color-scheme: light;
 }

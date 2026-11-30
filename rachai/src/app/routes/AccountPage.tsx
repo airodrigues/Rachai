@@ -5,6 +5,7 @@ import { PASSWORD_MIN, type Me } from "../../shared/schemas";
 import { mensagemDe } from "../api";
 import { useChangePassword, useLogout, useUpdateMe } from "../queries";
 import { MOEDAS, t } from "../strings";
+import { useTema, type Tema } from "../tema";
 import { Avatar, useToast } from "../ui/bits";
 import { Button } from "../ui/Button";
 import { Field, SelectField } from "../ui/Field";
@@ -17,6 +18,7 @@ export function AccountPage({ me }: { me: Me }) {
   const [name, setName] = useState(me.name);
   const [currency, setCurrency] = useState(me.defaultCurrency);
   const [trocando, setTrocando] = useState(false);
+  const [tema, escolherTema] = useTema();
   const mudou = name.trim() !== me.name || currency !== me.defaultCurrency;
 
   function salvar(e: FormEvent) {
@@ -62,6 +64,18 @@ export function AccountPage({ me }: { me: Me }) {
           </Button>
         </div>
       </form>
+
+      <div className="pagina__bloco secao">
+        <h3>{t.conta.aparencia}</h3>
+        <div className="segmentado" role="group" aria-label={t.conta.aparencia}>
+          {(["auto", "claro", "escuro"] as Tema[]).map((opcao) => (
+            <button key={opcao} type="button" className="segmentado__opcao" aria-pressed={tema === opcao} onClick={() => escolherTema(opcao)}>
+              {t.conta.temas[opcao]}
+            </button>
+          ))}
+        </div>
+        <p className="pequeno texto-2">{t.conta.aparenciaAjuda}</p>
+      </div>
 
       <div className="pagina__bloco linha-acoes">
         <Button variante="contorno" icone={<KeyRound />} onClick={() => setTrocando(true)}>

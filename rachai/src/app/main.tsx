@@ -13,6 +13,7 @@ import { BrowserRouter } from "react-router";
 import { ApiError } from "./api";
 import { App } from "./App";
 import { manterCache, restaurarCache } from "./offline";
+import { aplicarTema, lerTema } from "./tema";
 import { UpdatePrompt } from "./pwa";
 import { ToastProvider } from "./ui/bits";
 
@@ -27,6 +28,8 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+aplicarTema(lerTema());
 
 // o que já foi visto volta do aparelho antes da primeira tela; depois, cada mudança é guardada
 await restaurarCache(queryClient);

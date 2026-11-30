@@ -62,7 +62,11 @@ export function useMe() {
         throw err;
       }
     },
-    staleTime: 60_000,
+    // A conta guardada no aparelho aparece na hora (é o que permite abrir o app sem rede), mas
+    // a sessão é sempre reconferida ao abrir: "não logado" guardado não pode esconder um login
+    // feito depois, nem uma sessão vencida continuar parecendo válida.
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 }
 

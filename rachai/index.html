@@ -11,6 +11,13 @@
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
+    <script>
+      // Tema escolhido neste aparelho, aplicado antes dos estilos para a tela não piscar.
+      try {
+        var t = localStorage.getItem("rachai-tema");
+        if (t === "claro" || t === "escuro") document.documentElement.dataset.tema = t;
+      } catch (e) {}
+    </script>
     <title>Rachaí</title>
   </head>
   <body>
