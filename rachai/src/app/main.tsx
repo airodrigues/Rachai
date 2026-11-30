@@ -18,6 +18,7 @@ import { manterCache, restaurarCache } from "./offline";
 import { aplicarTema, lerTema } from "./tema";
 import { UpdatePrompt } from "./pwa";
 import { ToastProvider } from "./ui/bits";
+import { ErrorBoundary } from "./ui/ErrorBoundary";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -42,7 +43,9 @@ createRoot(document.getElementById("root")!).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <ToastProvider>
-          <App />
+          <ErrorBoundary>
+            <App />
+          </ErrorBoundary>
           <UpdatePrompt />
         </ToastProvider>
       </BrowserRouter>

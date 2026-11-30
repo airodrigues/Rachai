@@ -118,6 +118,11 @@ export const t = {
     instalarTitulo: "Instalar no celular",
     instalarAjuda: "O Rachaí vira um ícone na tela inicial e abre como um app.",
   },
+  quebra: {
+    titulo: "Esta tela deu problema",
+    texto: "Seus dados estão salvos. Volte ao início e tente de novo.",
+    inicio: "Voltar ao início",
+  },
   push: {
     titulo: "Notificações",
     cartaoTitulo: "Fique sabendo na hora",

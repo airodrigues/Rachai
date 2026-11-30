@@ -4,6 +4,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router";
 import { CATEGORIES, DEFAULT_CATEGORY } from "../../shared/categories";
 import { CURRENCIES, formatMoney, formatMoneyInput, parseMoney } from "../../shared/money";
 import { REPEAT_INTERVALS, type RepeatInterval } from "../../shared/recurrence";
+import { newGuid } from "../../shared/guid";
 import type { ExpenseDto, ExpenseInput, GroupSummary, Me, Person } from "../../shared/schemas";
 import { computeSplit, SPLIT_TYPES, validatePaid, type SplitInput, type SplitType } from "../../shared/split";
 import { ApiError, mensagemDe } from "../api";
@@ -92,7 +93,7 @@ function ExpenseForm({
   const avisar = useToast();
   const save = useSaveExpense(expense?.id);
   const editando = !!expense;
-  const guid = useMemo(() => expense?.guid ?? crypto.randomUUID(), [expense]);
+  const guid = useMemo(() => expense?.guid ?? newGuid(), [expense]);
 
   const [description, setDescription] = useState(expense?.description ?? "");
   const [cost, setCost] = useState<number | null>(expense?.costMinor ?? null);

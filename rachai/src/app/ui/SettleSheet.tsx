@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { CURRENCIES } from "../../shared/money";
+import { newGuid } from "../../shared/guid";
 import type { Person } from "../../shared/schemas";
 import { mensagemDe } from "../api";
 import { hojeISO } from "../format";
@@ -39,7 +40,7 @@ export function SettleSheet({
 }) {
   const pay = useCreatePayment();
   const avisar = useToast();
-  const guid = useMemo(() => crypto.randomUUID(), [aberta]);
+  const guid = useMemo(() => newGuid(), [aberta]);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [currency, setCurrency] = useState(moedaPadrao);
