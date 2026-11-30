@@ -6,6 +6,7 @@ import { usePushSync } from "../push";
 import { useActivity } from "../queries";
 import { t } from "../strings";
 import { Avatar, Marca } from "../ui/bits";
+import { ThemeToggle } from "../ui/ThemeToggle";
 
 const AREAS: { to: string; rotulo: string; Icone: LucideIcon }[] = [
   { to: "/amigos", rotulo: t.nav.amigos, Icone: HeartHandshake },
@@ -24,8 +25,16 @@ export function AppShell({ me }: { me: Me }) {
     to === "/atividade" && naoLidas > 0 ? <span className="ponto" role="img" aria-label={t.feed.naoLidas(naoLidas)} /> : null;
   return (
     <div className="casca">
-      <aside className="lateral">
+      <header className="barra-topo">
         <Marca />
+        <ThemeToggle />
+      </header>
+
+      <aside className="lateral">
+        <div className="lateral__topo">
+          <Marca />
+          <ThemeToggle />
+        </div>
         <nav className="lateral__nav" aria-label="Principal">
           {AREAS.map(({ to, rotulo, Icone }) => (
             <NavLink key={to} to={to} className="lateral__item">

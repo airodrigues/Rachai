@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 /**
  * Tema do app. "auto" segue o aparelho; "claro" e "escuro" valem só neste aparelho
@@ -19,7 +19,16 @@ export function lerTema(): Tema {
   }
 }
 
+// O tema é um só para a tela inteira: o botão da casca e o seletor da Conta leem daqui.
+let atual: Tema = typeof window === "undefined" ? "auto" : lerTema();
+const ouvintes = new Set<() => void>();
+const assinar = (f: () => void) => {
+  ouvintes.add(f);
+  return () => ouvintes.delete(f);
+};
+
 export function aplicarTema(tema: Tema): void {
+  atual = tema;
   const raiz = document.documentElement;
   if (tema === "auto") delete raiz.dataset.tema;
   else raiz.dataset.tema = tema;
@@ -34,13 +43,27 @@ export function aplicarTema(tema: Tema): void {
     meta.dataset.original ??= meta.content;
     meta.content = tema === "auto" ? meta.dataset.original : FUNDO[tema];
   }
+  ouvintes.forEach((f) => f());
 }
 
 export function useTema(): [Tema, (tema: Tema) => void] {
-  const [tema, setTema] = useState<Tema>(lerTema);
-  const escolher = useCallback((novo: Tema) => {
-    aplicarTema(novo);
-    setTema(novo);
-  }, []);
-  return [tema, escolher];
+  const tema = useSyncExternalStore(assinar, () => atual, () => "auto" as Tema);
+  return [tema, aplicarTema];
+}
+
+const aparelhoEscuro = () => window.matchMedia("(prefers-color-scheme: dark)");
+
+/** A tela está escura agora? Em "auto", quem decide é o aparelho. */
+export function useEscuro(): boolean {
+  const [tema] = useTema();
+  const doAparelho = useSyncExternalStore(
+    (f) => {
+      const mq = aparelhoEscuro();
+      mq.addEventListener("change", f);
+      return () => mq.removeEventListener("change", f);
+    },
+    () => aparelhoEscuro().matches,
+    () => false,
+  );
+  return tema === "escuro" || (tema === "auto" && doAparelho);
 }

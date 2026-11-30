@@ -215,3 +215,20 @@ export async function memberCounts(db: Db, groupIds: string[]): Promise<Map<stri
   for (const r of rows) out.set(r.groupId, r.n);
   return out;
 }
+
+/** Nomes dos participantes de cada grupo, menos `exceptUserId`, em ordem alfabética. */
+export async function memberNamesByGroup(db: Db, groupIds: string[], exceptUserId: string): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (groupIds.length === 0) return out;
+  const rows = await db
+    .select({ groupId: groupMembers.groupId, userId: groupMembers.userId, name: users.name })
+    .from(groupMembers)
+    .innerJoin(users, eq(users.id, groupMembers.userId))
+    .where(inArray(groupMembers.groupId, groupIds))
+    .orderBy(users.name);
+  for (const r of rows) {
+    if (r.userId === exceptUserId) continue;
+    out.set(r.groupId, [...(out.get(r.groupId) ?? []), r.name]);
+  }
+  return out;
+}

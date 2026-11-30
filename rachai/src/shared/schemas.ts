@@ -250,6 +250,8 @@ export type GroupSummary = {
   name: string;
   groupType: GroupType;
   memberCount: number;
+  /** Nomes dos outros participantes (sem quem está logado), em ordem alfabética. */
+  memberNames: string[];
   /** Líquido de quem está logado neste grupo, por moeda. */
   myBalances: Money[];
   deletedAt: number | null;

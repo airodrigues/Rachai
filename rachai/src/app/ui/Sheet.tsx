@@ -24,7 +24,8 @@ export function Sheet({
     if (aberta && !dialog.open) {
       dialog.showModal();
       // showModal foca o primeiro elemento focável, que é o botão de fechar; o certo é o primeiro campo
-      dialog.querySelector<HTMLElement>("input:not([readonly]), select, textarea")?.focus();
+      // (o seletor de arquivo escondido não conta: focá-lo não faz nada e o foco ficaria no fechar)
+      dialog.querySelector<HTMLElement>("input:not([readonly]):not([type=file]):not([hidden]), select, textarea")?.focus();
     }
     if (!aberta && dialog.open) dialog.close();
   }, [aberta]);

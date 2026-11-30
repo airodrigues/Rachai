@@ -108,6 +108,8 @@ export const t = {
     moeda: "Moeda padrão",
     aparencia: "Aparência",
     aparenciaAjuda: "Vale só neste aparelho.",
+    usarClaro: "Usar tema claro",
+    usarEscuro: "Usar tema escuro",
     temas: { auto: "Automático", claro: "Claro", escuro: "Escuro" } as Record<string, string>,
     trocarSenha: "Trocar senha",
     senhaTrocada: "Senha trocada",
@@ -189,7 +191,22 @@ export const t = {
     membros: "Pessoas",
     membrosN: (n: number) => (n === 1 ? "1 pessoa" : `${n} pessoas`),
     quemEntra: "Quem entra no grupo",
-    semAmigos: "Adicione pessoas na aba Amigos para colocá-las em grupos.",
+    quemEntraAjuda: "Você já está dentro. Marque quem mais participa; dá para acrescentar gente depois.",
+    semAmigos: "Você ainda não adicionou ninguém. Comece por aqui:",
+    pessoaNova: "Pessoa nova",
+    quemParticipa: "Quem participa",
+    soVoce: "só você por enquanto",
+    soVoceAjuda: "Por enquanto só você. Adicione quem participa para o Rachaí dividir as despesas entre todos.",
+    comQuem: (nomes: string[]) => {
+      const primeiros = nomes.slice(0, 3).map((n) => n.trim().split(/\s+/)[0] ?? n);
+      const resto = nomes.length - primeiros.length;
+      if (resto > 0) return `com ${primeiros.join(", ")} e mais ${resto}`;
+      if (primeiros.length === 1) return `com ${primeiros[0]}`;
+      return `com ${primeiros.slice(0, -1).join(", ")} e ${primeiros[primeiros.length - 1]}`;
+    },
+    gerenciar: "Adicionar ou remover",
+    participantesAjuda: "As despesas do grupo são divididas entre estas pessoas, a não ser que você desmarque alguém na hora de lançar.",
+    semContaAjuda: "Quem ainda não tem conta aparece normalmente nas contas. Para a pessoa entrar no app, mande o convite pela aba Amigos.",
     vazioTitulo: "Nenhum grupo ainda",
     vazioTexto: "Grupos juntam as despesas de uma casa, uma viagem ou um rolê, e mostram quem deve a quem.",
     semDespesas: "Nenhuma despesa neste grupo",

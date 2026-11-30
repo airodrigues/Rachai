@@ -255,6 +255,7 @@ Código em `rachai/`, planos em `docs/superpowers/plans/`. Nada foi publicado.
 - Leitura de recibo por foto (Workers AI): preenche a nova despesa (nome, valor, data) e os itens da divisão ao vivo; é sempre sugestão a conferir.
 - Botão de instalar o app na página inicial, na entrada e na Conta (janela do sistema no Android e computador, passo a passo no iPhone).
 - Notificações no celular (Web Push) para tudo que entra no feed de atividade, com seção na Conta para ligar, testar e desligar.
+- Participantes do grupo à vista na página do grupo e na lista de grupos; pessoa nova pode ser cadastrada já dentro do grupo. Botão de tema claro/escuro sempre na tela (barra do alto no celular, lateral no computador, tela de entrada).
 
 **Não feito**
 - Conversão de moeda.

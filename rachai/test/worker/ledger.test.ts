@@ -68,6 +68,16 @@ describe("grupos", () => {
     expect(ok.body.group.memberCount).toBe(4);
   });
 
+  it("lista e detalhe dizem com quem o grupo é, sem contar quem pergunta", async () => {
+    const doAle = (await call("GET", "/api/groups", { cookie: ale.cookie })).body.groups.find((g: any) => g.id === casa);
+    expect(doAle.memberNames).toHaveLength(3);
+    expect(doAle.memberNames).toEqual(expect.arrayContaining(["Bia", "Caio"]));
+    expect(doAle.memberNames).not.toContain("Alê");
+    const daBia = (await call("GET", "/api/groups/" + casa, { cookie: bia.cookie })).body.group;
+    expect(daBia.memberNames).toContain("Alê");
+    expect(daBia.memberNames).not.toContain("Bia");
+  });
+
   it("renomear exige a versão atual", async () => {
     const g = (await call("GET", "/api/groups/" + casa, { cookie: ale.cookie })).body.group;
     const ok = await call("PATCH", "/api/groups/" + casa, { cookie: ale.cookie, body: { name: "Casa da praia", version: g.version } });

@@ -1,4 +1,4 @@
-import { Home, Plane, Heart, PartyPopper, Plus, Users, UsersRound, Shapes, type LucideIcon } from "lucide-react";
+import { Home, Plane, Heart, PartyPopper, Plus, UserPlus, Users, UsersRound, Shapes, type LucideIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { GROUP_TYPES } from "../../shared/schemas";
@@ -6,6 +6,7 @@ import { mensagemDe } from "../api";
 import { textoLiquido } from "../format";
 import { useCreateGroup, useGroups, usePeople } from "../queries";
 import { t } from "../strings";
+import { AddPeopleSheet } from "../ui/AddPeopleSheet";
 import { Avatar, EmptyState, Loading } from "../ui/bits";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
@@ -76,7 +77,7 @@ export function GroupsPage() {
                         {g.name}
                       </span>
                       <span className="caderneta__detalhe" style={{ display: "block" }}>
-                        {t.grupo.tipos[g.groupType]}, {t.grupo.membrosN(g.memberCount)}
+                        {t.grupo.tipos[g.groupType]}, {g.memberNames.length > 0 ? t.grupo.comQuem(g.memberNames) : t.grupo.soVoce}
                       </span>
                     </span>
                     <span className="caderneta__fim">
@@ -120,6 +121,7 @@ function NewGroupSheet({ aberta, aoFechar }: { aberta: boolean; aoFechar: () => 
   const [name, setName] = useState("");
   const [tipo, setTipo] = useState<string>("home");
   const [membros, setMembros] = useState<Set<string>>(new Set());
+  const [nova, setNova] = useState(false);
 
   function fechar() {
     setName("");
@@ -152,6 +154,7 @@ function NewGroupSheet({ aberta, aoFechar }: { aberta: boolean; aoFechar: () => 
   }
 
   return (
+    <>
     <Sheet aberta={aberta} aoFechar={fechar} titulo={t.grupo.novo}>
       <form className="pilha pilha--folgada" onSubmit={enviar} noValidate>
         {create.isError && <p className="aviso" role="alert">{mensagemDe(create.error)}</p>}
@@ -180,23 +183,31 @@ function NewGroupSheet({ aberta, aoFechar }: { aberta: boolean; aoFechar: () => 
         </div>
         <div className="secao">
           <span className="secao__titulo">{t.grupo.quemEntra}</span>
-          {people.data && people.data.length > 0 ? (
-            <div className="fichas">
-              {people.data.map((p) => (
-                <button key={p.id} type="button" className="ficha" aria-pressed={membros.has(p.id)} onClick={() => alternar(p.id)}>
-                  <Avatar nome={p.name} id={p.id} tamanho="pequeno" />
-                  {p.name}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="texto-2 pequeno">{t.grupo.semAmigos}</p>
-          )}
+          <p className="texto-2 pequeno">{people.data && people.data.length > 0 ? t.grupo.quemEntraAjuda : t.grupo.semAmigos}</p>
+          <div className="fichas">
+            {(people.data ?? []).map((p) => (
+              <button key={p.id} type="button" className="ficha" aria-pressed={membros.has(p.id)} onClick={() => alternar(p.id)}>
+                <Avatar nome={p.name} id={p.id} tamanho="pequeno" />
+                {p.name}
+              </button>
+            ))}
+            <button type="button" className="ficha ficha--acao" onClick={() => setNova(true)}>
+              <UserPlus aria-hidden="true" width={18} height={18} />
+              {t.grupo.pessoaNova}
+            </button>
+          </div>
         </div>
         <Button type="submit" largo ocupado={create.isPending} disabled={!name.trim()}>
           {t.grupo.criar}
         </Button>
       </form>
     </Sheet>
+    {/* quem é adicionado por aqui já entra marcado no grupo */}
+    <AddPeopleSheet
+      aberta={nova}
+      aoFechar={() => setNova(false)}
+      aoAdicionar={(pessoas) => setMembros((atual) => new Set([...atual, ...pessoas.map((x) => x.id)]))}
+    />
+    </>
   );
 }

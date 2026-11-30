@@ -89,6 +89,7 @@
   .flutuante {
     position: static;
     align-self: flex-start;
+    margin-top: var(--e5);
     box-shadow: none;
     min-height: 48px;
     border-radius: var(--raio-controle);
@@ -218,6 +219,26 @@
 }
 .ficha--simples {
   padding: 0 var(--e4);
+}
+/* participante mostrado, não escolhido: sem cara de botão de marcar */
+.ficha--fixa {
+  border-color: var(--pauta);
+  text-decoration: none;
+}
+a.ficha--fixa:hover {
+  border-color: var(--pauta-forte);
+  background: var(--folha-2);
+}
+/* a ficha que abre uma ação (adicionar gente), tracejada para não se confundir com uma pessoa */
+.ficha--acao {
+  padding: 0 var(--e3);
+  border-style: dashed;
+  border-color: var(--caneta);
+  background: transparent;
+  color: var(--caneta);
+}
+.ficha--acao:hover {
+  background: var(--caneta-suave);
 }
 
 .divisao {

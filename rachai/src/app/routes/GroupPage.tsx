@@ -7,6 +7,7 @@ import { mensagemDe } from "../api";
 import { primeiroNome, textoLiquido } from "../format";
 import { useExpenses, useGroup, useGroupAction, usePeople } from "../queries";
 import { t } from "../strings";
+import { AddPeopleSheet } from "../ui/AddPeopleSheet";
 import { Avatar, Comanda, EmptyState, Loading, useToast } from "../ui/bits";
 import { Button, classeBotao, IconButton } from "../ui/Button";
 import { Field } from "../ui/Field";
@@ -24,6 +25,7 @@ export function GroupPage({ me }: { me: Me }) {
   const action = useGroupAction(id);
   const avisar = useToast();
   const [ajustando, setAjustando] = useState(false);
+  const [pessoas, setPessoas] = useState(false);
   const [acerto, setAcerto] = useState<{ aberta: boolean; sugestao: AcertoSugerido | null }>({ aberta: false, sugestao: null });
 
   if (group.isPending) return <Loading />;
@@ -74,6 +76,32 @@ export function GroupPage({ me }: { me: Me }) {
           )}
         </div>
       </div>
+
+      {!excluido && (
+        <section className="pagina__bloco secao" aria-label={t.grupo.quemParticipa}>
+          <span className="secao__titulo">{t.grupo.quemParticipa}</span>
+          <div className="fichas">
+            {g.members.map((m) =>
+              m.id === me.id ? (
+                <span key={m.id} className="ficha ficha--fixa">
+                  <Avatar nome={m.name} id={m.id} tamanho="pequeno" />
+                  {t.despesa.voce}
+                </span>
+              ) : (
+                <Link key={m.id} to={`/amigos/${m.id}`} className="ficha ficha--fixa">
+                  <Avatar nome={m.name} id={m.id} tamanho="pequeno" />
+                  {m.name}
+                </Link>
+              ),
+            )}
+            <button type="button" className="ficha ficha--acao" onClick={() => setPessoas(true)}>
+              <UserPlus aria-hidden="true" width={18} height={18} />
+              {t.grupo.gerenciar}
+            </button>
+          </div>
+          <p className="pequeno texto-2">{g.members.length <= 1 ? t.grupo.soVoceAjuda : t.grupo.participantesAjuda}</p>
+        </section>
+      )}
 
       {excluido ? (
         <div className="faixa">
@@ -171,32 +199,98 @@ export function GroupPage({ me }: { me: Me }) {
         sugestao={acerto.sugestao ?? { fromUserId: me.id, toUserId: g.members.find((m) => m.id !== me.id)?.id ?? me.id, amountMinor: 0, currency: me.defaultCurrency, groupId: g.id }}
         moedaPadrao={me.defaultCurrency}
       />
-      <GroupSettingsSheet aberta={ajustando} aoFechar={() => setAjustando(false)} group={g} me={me} />
+      <GroupSettingsSheet aberta={ajustando} aoFechar={() => setAjustando(false)} group={g} />
+      <MembersSheet aberta={pessoas} aoFechar={() => setPessoas(false)} group={g} me={me} />
     </>
   );
 }
 
-function GroupSettingsSheet({
-  aberta,
-  aoFechar,
-  group,
-  me,
-}: {
-  aberta: boolean;
-  aoFechar: () => void;
-  group: GroupDetail;
-  me: Me;
-}) {
+/** Quem participa do grupo: tirar gente, pôr amigos e cadastrar pessoa nova já dentro do grupo. */
+function MembersSheet({ aberta, aoFechar, group, me }: { aberta: boolean; aoFechar: () => void; group: GroupDetail; me: Me }) {
   const action = useGroupAction(group.id);
   const people = usePeople();
+  const avisar = useToast();
+  const navigate = useNavigate();
+  const [nova, setNova] = useState(false);
+  const erro = (err: unknown) => avisar(mensagemDe(err), { erro: true });
+
+  const dentro = new Set(group.members.map((m) => m.id));
+  const fora = (people.data ?? []).filter((p) => !dentro.has(p.id));
+
+  async function incluir(ids: string[]) {
+    // um de cada vez: cada entrada mexe no mesmo grupo
+    for (const personId of ids) {
+      if (dentro.has(personId)) continue;
+      try {
+        await action.mutateAsync({ tipo: "adicionar", personId });
+      } catch (err) {
+        erro(err);
+      }
+    }
+  }
+
+  return (
+    <>
+      <Sheet aberta={aberta} aoFechar={aoFechar} titulo={t.grupo.quemParticipa}>
+        <div className="pilha pilha--folgada">
+          <ul className="divisao">
+            {group.members.map((m) => (
+              <li key={m.id} className="divisao__linha">
+                <Avatar nome={m.name} id={m.id} tamanho="pequeno" />
+                <span className="divisao__nome">{m.id === me.id ? `${m.name} (${t.despesa.voce.toLowerCase()})` : m.name}</span>
+                <Button
+                  variante="quieto"
+                  pequeno
+                  onClick={() =>
+                    action.mutate(
+                      { tipo: "remover", userId: m.id },
+                      {
+                        onSuccess: () => {
+                          if (m.id === me.id) navigate("/grupos");
+                        },
+                        onError: erro,
+                      },
+                    )
+                  }
+                >
+                  {m.id === me.id ? t.grupo.sair : t.grupo.remover}
+                </Button>
+              </li>
+            ))}
+          </ul>
+
+          <div className="secao">
+            <span className="secao__titulo">{t.grupo.adicionarMembro}</span>
+            <div className="fichas">
+              {fora.map((p) => (
+                <button key={p.id} type="button" className="ficha" disabled={action.isPending} onClick={() => void incluir([p.id])}>
+                  <Avatar nome={p.name} id={p.id} tamanho="pequeno" />
+                  {p.name}
+                </button>
+              ))}
+              <button type="button" className="ficha ficha--acao" onClick={() => setNova(true)}>
+                <UserPlus aria-hidden="true" width={18} height={18} />
+                {t.grupo.pessoaNova}
+              </button>
+            </div>
+            <p className="pequeno texto-2">{t.grupo.semContaAjuda}</p>
+          </div>
+        </div>
+      </Sheet>
+      {/* pessoa cadastrada por aqui já entra no grupo */}
+      <AddPeopleSheet aberta={nova} aoFechar={() => setNova(false)} aoAdicionar={(novas) => void incluir(novas.map((p) => p.id))} />
+    </>
+  );
+}
+
+function GroupSettingsSheet({ aberta, aoFechar, group }: { aberta: boolean; aoFechar: () => void; group: GroupDetail }) {
+  const action = useGroupAction(group.id);
   const avisar = useToast();
   const navigate = useNavigate();
   const [name, setName] = useState(group.name);
   const [tipo, setTipo] = useState<string>(group.groupType);
   const erro = (err: unknown) => avisar(mensagemDe(err), { erro: true });
 
-  const dentro = new Set(group.members.map((m) => m.id));
-  const fora = (people.data ?? []).filter((p) => !dentro.has(p.id));
   const mudou = name.trim() !== group.name || tipo !== group.groupType;
 
   function salvar(e: FormEvent) {
@@ -244,56 +338,6 @@ function GroupSettingsSheet({
             </span>
           </span>
         </label>
-
-        <div className="secao">
-          <span className="secao__titulo">{t.grupo.membros}</span>
-          <ul className="divisao">
-            {group.members.map((m) => (
-              <li key={m.id} className="divisao__linha">
-                <Avatar nome={m.name} id={m.id} tamanho="pequeno" />
-                <span className="divisao__nome">{m.name}</span>
-                <Button
-                  variante="quieto"
-                  pequeno
-                  onClick={() =>
-                    action.mutate(
-                      { tipo: "remover", userId: m.id },
-                      {
-                        onSuccess: () => {
-                          if (m.id === me.id) navigate("/grupos");
-                        },
-                        onError: erro,
-                      },
-                    )
-                  }
-                >
-                  {m.id === me.id ? t.grupo.sair : t.grupo.remover}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="secao">
-          <span className="secao__titulo">{t.grupo.adicionarMembro}</span>
-          {fora.length > 0 ? (
-            <div className="fichas">
-              {fora.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className="ficha"
-                  onClick={() => action.mutate({ tipo: "adicionar", personId: p.id }, { onError: erro })}
-                >
-                  <UserPlus aria-hidden="true" width={18} height={18} />
-                  {p.name}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="pequeno texto-2">{people.data?.length ? t.grupo.todosJaEstao : t.grupo.semAmigos}</p>
-          )}
-        </div>
 
         <WhatsAppSection group={group} />
         <GroupInviteSection group={group} />

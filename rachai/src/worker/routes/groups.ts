@@ -20,6 +20,7 @@ import {
   groupDebts,
   isMember,
   memberCounts,
+  memberNamesByGroup,
   memberIds,
   netsByUser,
   peopleByIds,
@@ -32,12 +33,13 @@ import { areFriends, orderedPair } from "../lib/people";
 export const groupRoutes = new Hono<AppEnv>();
 groupRoutes.use(requireUser);
 
-function summary(g: GroupRow, memberCount: number, myBalances: GroupSummary["myBalances"]): GroupSummary {
+function summary(g: GroupRow, memberCount: number, memberNames: string[], myBalances: GroupSummary["myBalances"]): GroupSummary {
   return {
     id: g.id,
     name: g.name,
     groupType: g.groupType,
     memberCount,
+    memberNames,
     myBalances,
     deletedAt: g.deletedAt,
     version: g.version,
@@ -78,8 +80,12 @@ async function detail(c: Ctx, g: GroupRow): Promise<GroupDetail> {
   } catch {
     defaultSplit = null;
   }
+  const outros = people
+    .filter((p) => ids.includes(p.id) && p.id !== c.var.user.id)
+    .map((p) => p.name)
+    .sort((a, b) => a.localeCompare(b, "pt-BR"));
   return {
-    ...summary(g, ids.length, toMoney(nets.get(c.var.user.id) ?? new Map())),
+    ...summary(g, ids.length, outros, toMoney(nets.get(c.var.user.id) ?? new Map())),
     simplifyByDefault: g.simplifyByDefault,
     whatsappUrl: g.whatsappUrl,
     notes: {
@@ -105,6 +111,7 @@ groupRoutes.get("/", async (c) => {
     .where(eq(groupMembers.userId, me))
     .orderBy(desc(groups.updatedAt));
   const counts = await memberCounts(db, rows.map((r) => r.group.id));
+  const names = await memberNamesByGroup(db, rows.map((r) => r.group.id), me);
 
   // líquido de quem está logado em cada grupo: basta somar as próprias partes
   const myNets = new Map<string, Map<string, number>>();
@@ -115,7 +122,7 @@ groupRoutes.get("/", async (c) => {
     myNets.set(r.groupId, byCur);
   }
 
-  const all = rows.map((r) => summary(r.group, counts.get(r.group.id) ?? 0, toMoney(myNets.get(r.group.id) ?? new Map())));
+  const all = rows.map((r) => summary(r.group, counts.get(r.group.id) ?? 0, names.get(r.group.id) ?? [], toMoney(myNets.get(r.group.id) ?? new Map())));
   return c.json({ groups: all.filter((g) => g.deletedAt === null), deleted: all.filter((g) => g.deletedAt !== null) });
 });
 

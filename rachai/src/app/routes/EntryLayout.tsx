@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { t } from "../strings";
 import { Comanda, Marca } from "../ui/bits";
+import { ThemeToggle } from "../ui/ThemeToggle";
 
 /**
  * Moldura das telas sem sessão (entrar, instalar, convite). A vitrine mostra o
@@ -9,6 +10,9 @@ import { Comanda, Marca } from "../ui/bits";
 export function EntryLayout({ children }: { children: ReactNode }) {
   return (
     <div className="entrada">
+      <div className="entrada__tema">
+        <ThemeToggle />
+      </div>
       <div className="entrada__vitrine">
         <Marca />
         <p className="entrada__lema">{t.app.lema}</p>
