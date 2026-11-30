@@ -217,3 +217,51 @@ describe("corrigir os dados de quem ainda não tem conta", () => {
     expect((await call("PATCH", "/api/people/" + tom.id, { cookie: owner, body: { name: "Tomás" } })).status).toBe(403);
   });
 });
+
+describe("entrar só pelo link, sem senha", () => {
+  it("o link abre a conta; a senha é criada depois, sem pedir a atual", async () => {
+    const owner = await ownerCookie();
+    const added = await call("POST", "/api/people", { cookie: owner, body: { name: "Nina", phone: "51987650031" } });
+    const inv = await call("POST", "/api/people/" + added.body.person.id + "/invite", { cookie: owner });
+
+    const acc = await call("POST", "/api/invites/" + tokenOf(inv.body.url) + "/accept", { body: {} });
+    expect(acc.status).toBe(200);
+    expect(acc.body.user).toMatchObject({ name: "Nina", registrationStatus: "confirmed", hasPassword: false });
+    expect((await call("GET", "/api/me", { cookie: acc.cookie })).body.user.hasPassword).toBe(false);
+
+    // sem senha, não há como entrar pela tela de login
+    expect((await call("POST", "/api/auth/login", { body: { phone: "51987650031", password: "qualquer1" } })).status).toBe(401);
+
+    const criar = await call("POST", "/api/me/password", { cookie: acc.cookie, body: { next: "minhasenha" } });
+    expect(criar.status).toBe(200);
+    expect((await call("GET", "/api/me", { cookie: acc.cookie })).body.user.hasPassword).toBe(true);
+    expect((await call("POST", "/api/auth/login", { body: { phone: "51987650031", password: "minhasenha" } })).status).toBe(200);
+
+    // com senha criada, trocar volta a exigir a atual
+    expect((await call("POST", "/api/me/password", { cookie: acc.cookie, body: { next: "outra1234" } })).status).toBe(403);
+    expect((await call("POST", "/api/me/password", { cookie: acc.cookie, body: { current: "minhasenha", next: "outra1234" } })).status).toBe(200);
+  });
+
+  it("o link sem senha só vale uma vez", async () => {
+    const owner = await ownerCookie();
+    const added = await call("POST", "/api/people", { cookie: owner, body: { name: "Otto", phone: "51987650032" } });
+    const inv = await call("POST", "/api/people/" + added.body.person.id + "/invite", { cookie: owner });
+    const token = tokenOf(inv.body.url);
+    // só abrir a página (como a prévia do WhatsApp faz) não gasta o convite
+    expect((await call("GET", "/api/invites/" + token)).status).toBe(200);
+    expect((await call("GET", "/api/invites/" + token)).status).toBe(200);
+    expect((await call("POST", "/api/invites/" + token + "/accept", { body: {} })).status).toBe(200);
+    expect((await call("POST", "/api/invites/" + token + "/accept", { body: {} })).status).toBe(410);
+  });
+
+  it("link de acesso para quem já tem senha entra sem apagar a senha nem derrubar as outras sessões", async () => {
+    const owner = await ownerCookie();
+    const paula = await addAndJoin(owner, { name: "Paula", phone: "51987650033", password: "antiga12" });
+    const reset = await call("POST", "/api/people/" + paula.id + "/invite", { cookie: owner });
+    const acc = await call("POST", "/api/invites/" + tokenOf(reset.body.url) + "/accept", { body: {} });
+    expect(acc.status).toBe(200);
+    expect(acc.body.user.hasPassword).toBe(true);
+    expect((await call("GET", "/api/me", { cookie: paula.cookie })).status).toBe(200);
+    expect((await call("POST", "/api/auth/login", { body: { phone: "51987650033", password: "antiga12" } })).status).toBe(200);
+  });
+});

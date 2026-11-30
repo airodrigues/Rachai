@@ -100,42 +100,49 @@ export function ScanButton({
   aoLer: (sugestao: ReceiptSuggestion, foto: Blob) => void;
 }) {
   const scan = useScanReceipt();
-  const avisar = useToast();
-  const entrada = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const galeria = useRef<HTMLInputElement>(null);
   const [preparando, setPreparando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [lido, setLido] = useState<string | null>(null);
+  // no computador não há câmera a abrir: um botão só, que escolhe o arquivo
+  const celular = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
   async function escolhido(file: File | undefined) {
     if (!file) return;
     setAviso(null);
+    setLido(null);
     setPreparando(true);
     try {
       const blob = await reduzir(file);
-      scan.mutate(
-        { blob, currency: moeda },
-        {
-          onSuccess: (s) => {
-            const nada = soTotal ? s.totalMinor === null : s.items.length === 0 && s.totalMinor === null && !s.merchant;
-            if (nada) {
-              setAviso(soTotal ? t.leitura.semTotal : t.leitura.semNada);
-              // o que deu para ler (nome, data) ainda é aproveitado
-              if (soTotal && (s.merchant || s.date)) aoLer(s, blob);
-              return;
-            }
-            const soma = s.items.reduce((a, i) => a + i.amountMinor, 0) + s.adjustments.reduce((a, i) => a + i.amountMinor, 0);
-            if (soTotal) {
-              // nada a avisar sobre itens
-            } else if (s.warnings.includes("sum_mismatch") && s.totalMinor !== null) {
-              setAviso(t.leitura.naoFecha(formatMoney(soma, moeda), formatMoney(s.totalMinor, moeda)));
-            } else if (s.warnings.includes("no_items")) {
-              setAviso(t.leitura.semItens);
-            }
-            avisar(t.leitura.pronto);
-            aoLer(s, blob);
-          },
-          onError: (err) => setAviso(mensagemDe(err)),
-        },
+      // aguardado aqui mesmo (e não por retorno de chamada), para o resultado nunca se perder
+      const s = await scan.mutateAsync({ blob, currency: moeda });
+      const nada = soTotal ? s.totalMinor === null : s.items.length === 0 && s.totalMinor === null && !s.merchant;
+      if (nada) {
+        setAviso(soTotal ? t.leitura.semTotal : t.leitura.semNada);
+        // o que deu para ler (nome, data) ainda é aproveitado
+        if (soTotal && (s.merchant || s.date)) aoLer(s, blob);
+        return;
+      }
+      const soma = s.items.reduce((a, i) => a + i.amountMinor, 0) + s.adjustments.reduce((a, i) => a + i.amountMinor, 0);
+      if (soTotal) {
+        // nada a avisar sobre itens
+      } else if (s.warnings.includes("sum_mismatch") && s.totalMinor !== null) {
+        setAviso(t.leitura.naoFecha(formatMoney(soma, moeda), formatMoney(s.totalMinor, moeda)));
+      } else if (s.warnings.includes("no_items")) {
+        setAviso(t.leitura.semItens);
+      }
+      // diz o que foi lido, para a pessoa saber o que conferir na tela
+      setLido(
+        t.leitura.resumo({
+          nome: s.merchant,
+          total: s.totalMinor !== null ? formatMoney(s.totalMinor, moeda) : null,
+          itens: soTotal ? 0 : s.items.length,
+        }),
       );
+      aoLer(s, blob);
+    } catch (err) {
+      setAviso(mensagemDe(err));
     } finally {
       setPreparando(false);
     }
@@ -145,11 +152,28 @@ export function ScanButton({
   return (
     <div className="pilha">
       <div className="linha-acoes">
-        <Button variante="contorno" icone={<ScanLine />} ocupado={ocupado} onClick={() => entrada.current?.click()}>
+        <Button variante="contorno" icone={<ScanLine />} ocupado={ocupado} onClick={() => camera.current?.click()}>
           {rotulo}
         </Button>
+        {celular && (
+          <Button variante="quieto" disabled={ocupado} onClick={() => galeria.current?.click()}>
+            {t.leitura.daGaleria}
+          </Button>
+        )}
+        {/* `capture` faz o celular abrir a câmera traseira direto, sem passar pela galeria */}
         <input
-          ref={entrada}
+          ref={camera}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          hidden
+          onChange={(e) => {
+            void escolhido(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+        <input
+          ref={galeria}
           type="file"
           accept="image/*"
           hidden
@@ -160,15 +184,24 @@ export function ScanButton({
         />
       </div>
       {ocupado ? (
-        <p className="pequeno texto-2" role="status">
+        <p className="lendo" role="status">
+          <span className="gira" aria-hidden="true" />
           {t.leitura.lendo}
         </p>
-      ) : aviso ? (
-        <p className="aviso" role="alert">
-          {aviso}
-        </p>
       ) : (
-        <p className="pequeno texto-2">{t.leitura.ajuda}</p>
+        <>
+          {lido && (
+            <p className="lido" role="status">
+              {lido}
+            </p>
+          )}
+          {aviso && (
+            <p className="aviso" role="alert">
+              {aviso}
+            </p>
+          )}
+          {!lido && !aviso && <p className="pequeno texto-2">{t.leitura.ajuda}</p>}
+        </>
       )}
     </div>
   );

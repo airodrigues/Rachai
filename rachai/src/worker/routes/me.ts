@@ -32,12 +32,13 @@ meRoutes.patch("/", async (c) => {
 meRoutes.post("/password", async (c) => {
   const body = await readBody(c, changePasswordSchema);
   const u = c.var.user;
-  const ok =
-    !!u.passwordHash &&
-    !!u.passwordSalt &&
-    !!u.passwordIters &&
-    (await verifyPassword(body.current, { hash: u.passwordHash, salt: u.passwordSalt, iters: u.passwordIters }));
-  if (!ok) fail("forbidden", "A senha atual não confere.");
+  // Quem ainda não tem senha (entrou pelo link) cria a primeira sem informar a atual.
+  if (u.passwordHash && u.passwordSalt && u.passwordIters) {
+    const ok =
+      body.current !== undefined &&
+      (await verifyPassword(body.current, { hash: u.passwordHash, salt: u.passwordSalt, iters: u.passwordIters }));
+    if (!ok) fail("forbidden", "A senha atual não confere.");
+  }
   const pw = await hashPassword(body.next, itersFromEnv(c.env));
   await c.var.db
     .update(users)

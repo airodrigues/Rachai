@@ -39,7 +39,7 @@ export function App() {
       <Route path="/convite/:token" element={<InvitePage />} />
       {user ? (
         <Route element={<AppShell me={user} />}>
-          <Route path="/amigos" element={<FriendsPage />} />
+          <Route path="/amigos" element={<FriendsPage me={user} />} />
           <Route path="/amigos/:id" element={<FriendPage me={user} />} />
           <Route path="/grupos" element={<GroupsPage />} />
           <Route path="/grupos/:id" element={<GroupPage me={user} />} />

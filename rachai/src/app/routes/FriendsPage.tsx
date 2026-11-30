@@ -2,11 +2,12 @@ import { Plus, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { formatMoney } from "../../shared/money";
-import type { Money } from "../../shared/schemas";
+import type { Me, Money } from "../../shared/schemas";
 import { mensagemDe } from "../api";
 import { textoSaldo } from "../format";
 import { InstallCard } from "../instalar";
 import { PushCard } from "../push";
+import { PasswordCard, useFaixaSenha } from "../senha";
 import { useBalances } from "../queries";
 import { t } from "../strings";
 import { AddPeopleSheet } from "../ui/AddPeopleSheet";
@@ -39,8 +40,9 @@ export function ResumoGeral({ totais }: { totais: Money[] }) {
   );
 }
 
-export function FriendsPage() {
+export function FriendsPage({ me }: { me: Me }) {
   const balances = useBalances();
+  const [pedirSenha, dispensarSenha] = useFaixaSenha(me.hasPassword);
   const [adicionando, setAdicionando] = useState(false);
 
   return (
@@ -54,8 +56,15 @@ export function FriendsPage() {
         )}
       </header>
 
-      <InstallCard />
-      <PushCard />
+      {/* um convite de cada vez: primeiro a senha, depois instalar, depois as notificações */}
+      {pedirSenha ? (
+        <PasswordCard aoDispensar={dispensarSenha} />
+      ) : (
+        <>
+          <InstallCard />
+          <PushCard />
+        </>
+      )}
 
       {balances.isPending ? (
         <Loading />

@@ -39,7 +39,8 @@ export const updateMeSchema = z
   .refine((v) => v.name !== undefined || v.defaultCurrency !== undefined);
 
 export const changePasswordSchema = z.object({
-  current: z.string().min(1).max(200),
+  /** Dispensada para quem ainda não tem senha (entrou pelo link de convite). */
+  current: z.string().min(1).max(200).optional(),
   next: passwordSchema,
 });
 
@@ -53,7 +54,8 @@ export const updatePersonSchema = z
   .refine((v) => v.name !== undefined || v.phone !== undefined);
 
 export const acceptInviteSchema = z.object({
-  password: passwordSchema,
+  /** Opcional: o link já basta para entrar; a senha pode ser criada depois, na Conta. */
+  password: passwordSchema.optional(),
   name: nameSchema.optional(),
 });
 
@@ -71,6 +73,8 @@ export type Person = {
 /** A própria conta de quem está logado. */
 export type Me = Person & {
   isOwner: boolean;
+  /** Falso para quem entrou pelo link e ainda não criou senha. */
+  hasPassword: boolean;
   defaultCurrency: string;
 };
 

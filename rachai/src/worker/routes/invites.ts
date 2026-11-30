@@ -42,7 +42,8 @@ inviteRoutes.post("/:token/accept", async (c) => {
   const token = c.req.param("token");
   const { invite, user } = await loadInvite(c, token);
   const body = await readBody(c, acceptInviteSchema);
-  const pw = await hashPassword(body.password, itersFromEnv(c.env));
+  // Sem senha, o link sozinho abre a conta: quem cadastrou a pessoa já informou nome e celular.
+  const pw = body.password ? await hashPassword(body.password, itersFromEnv(c.env)) : null;
   const t = now();
 
   // Marca o link como usado só se ainda estiver livre: dois aceites simultâneos não passam os dois.
@@ -57,9 +58,7 @@ inviteRoutes.post("/:token/accept", async (c) => {
     c.var.db
       .update(users)
       .set({
-        passwordHash: pw.hash,
-        passwordSalt: pw.salt,
-        passwordIters: pw.iters,
+        ...(pw ? { passwordHash: pw.hash, passwordSalt: pw.salt, passwordIters: pw.iters } : {}),
         registrationStatus: "confirmed",
         failedLogins: 0,
         lockedUntil: null,
@@ -67,8 +66,8 @@ inviteRoutes.post("/:token/accept", async (c) => {
         updatedAt: t,
       })
       .where(eq(users.id, user.id)),
-    // senha nova derruba qualquer sessão antiga
-    c.var.db.delete(sessions).where(eq(sessions.userId, user.id)),
+    // senha nova derruba qualquer sessão antiga; entrar só pelo link não mexe nas outras
+    ...(pw ? [c.var.db.delete(sessions).where(eq(sessions.userId, user.id))] : []),
   ]);
   await createSession(c, user.id);
   const fresh = (await c.var.db.select().from(users).where(eq(users.id, user.id)))[0]!;

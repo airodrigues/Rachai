@@ -1,17 +1,17 @@
 import { KeyRound, LogOut } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { formatPhone } from "../../shared/phone";
-import { PASSWORD_MIN, type Me } from "../../shared/schemas";
+import type { Me } from "../../shared/schemas";
 import { mensagemDe } from "../api";
 import { InstallButton, useModoInstalar } from "../instalar";
 import { PushSection } from "../push";
-import { useChangePassword, useLogout, useUpdateMe } from "../queries";
+import { PasswordSheet } from "../senha";
+import { useLogout, useUpdateMe } from "../queries";
 import { MOEDAS, t } from "../strings";
 import { useTema, type Tema } from "../tema";
 import { Avatar, useToast } from "../ui/bits";
 import { Button } from "../ui/Button";
 import { Field, SelectField } from "../ui/Field";
-import { Sheet } from "../ui/Sheet";
 
 export function AccountPage({ me }: { me: Me }) {
   const update = useUpdateMe();
@@ -94,78 +94,14 @@ export function AccountPage({ me }: { me: Me }) {
 
       <div className="pagina__bloco linha-acoes">
         <Button variante="contorno" icone={<KeyRound />} onClick={() => setTrocando(true)}>
-          {t.conta.trocarSenha}
+          {me.hasPassword ? t.conta.trocarSenha : t.conta.criarSenha}
         </Button>
         <Button variante="perigo" icone={<LogOut />} onClick={() => logout.mutate()} ocupado={logout.isPending}>
           {t.conta.sair}
         </Button>
       </div>
 
-      <PasswordSheet aberta={trocando} aoFechar={() => setTrocando(false)} />
+      <PasswordSheet aberta={trocando} aoFechar={() => setTrocando(false)} temSenha={me.hasPassword} />
     </>
-  );
-}
-
-function PasswordSheet({ aberta, aoFechar }: { aberta: boolean; aoFechar: () => void }) {
-  const change = useChangePassword();
-  const avisar = useToast();
-  const [current, setCurrent] = useState("");
-  const [next, setNext] = useState("");
-  const [erro, setErro] = useState<string | null>(null);
-
-  function fechar() {
-    setCurrent("");
-    setNext("");
-    setErro(null);
-    change.reset();
-    aoFechar();
-  }
-
-  function enviar(e: FormEvent) {
-    e.preventDefault();
-    if (next.length < PASSWORD_MIN) {
-      setErro(t.campos.senhaCurta);
-      return;
-    }
-    setErro(null);
-    change.mutate(
-      { current, next },
-      {
-        onSuccess: () => {
-          avisar(t.conta.senhaTrocada);
-          fechar();
-        },
-      },
-    );
-  }
-
-  return (
-    <Sheet aberta={aberta} aoFechar={fechar} titulo={t.conta.trocarSenha}>
-      <form className="pilha pilha--folgada" onSubmit={enviar} noValidate>
-        {change.isError && <p className="aviso" role="alert">{mensagemDe(change.error)}</p>}
-        <div className="pilha">
-          <Field
-            rotulo={t.campos.senhaAtual}
-            type="password"
-            autoComplete="current-password"
-            value={current}
-            onChange={(e) => setCurrent(e.target.value)}
-            autoFocus
-          />
-          <Field
-            rotulo={t.campos.senhaNova}
-            ajuda={t.campos.senhaAjuda}
-            erro={erro}
-            type="password"
-            autoComplete="new-password"
-            value={next}
-            onChange={(e) => setNext(e.target.value)}
-          />
-        </div>
-        <Button type="submit" largo ocupado={change.isPending} disabled={!current || !next}>
-          {t.conta.trocarSenha}
-        </Button>
-      </form>
-    </Sheet>
   );
 }

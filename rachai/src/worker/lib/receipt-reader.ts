@@ -53,6 +53,7 @@ export async function readReceipt(env: Env, bytes: ArrayBuffer, mime: string, cu
   };
   const model = extras.RECEIPT_MODEL || DEFAULT_MODEL;
 
+  const inicio = Date.now();
   let out: unknown;
   try {
     out = await extras.AI.run(model, { ...input, response_format: { type: "json_schema", json_schema: RECEIPT_SCHEMA } });
@@ -67,5 +68,13 @@ export async function readReceipt(env: Env, bytes: ArrayBuffer, mime: string, cu
   }
 
   const content = replyContent(out);
-  return normalizeReceipt(typeof content === "string" ? extractJson(content) : content, currency);
+  const suggestion = normalizeReceipt(typeof content === "string" ? extractJson(content) : content, currency);
+  // Fica no log do servidor para dar para entender uma leitura lenta ou que voltou vazia.
+  console.log(
+    `leitura de recibo: ${Date.now() - inicio} ms, foto de ${Math.round(bytes.byteLength / 1024)} kB, ${suggestion.items.length} itens, total ${suggestion.totalMinor ?? "não lido"}`,
+  );
+  if (suggestion.items.length === 0 && suggestion.totalMinor === null) {
+    console.warn("leitura de recibo voltou vazia; resposta do modelo:", JSON.stringify(out)?.slice(0, 600));
+  }
+  return suggestion;
 }

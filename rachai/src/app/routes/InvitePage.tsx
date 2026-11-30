@@ -38,14 +38,16 @@ export function InvitePage() {
 
   const reset = info.data.kind === "reset";
 
+  // Entrar é sempre um toque da pessoa, nunca automático ao abrir a página: o WhatsApp
+  // abre o link sozinho para montar a prévia, e isso gastaria o convite, que só vale uma vez.
   function enviar(e: FormEvent) {
     e.preventDefault();
-    if (password.length < PASSWORD_MIN) {
+    if (password && password.length < PASSWORD_MIN) {
       setErro(t.campos.senhaCurta);
       return;
     }
     setErro(null);
-    accept.mutate({ password }, { onSuccess: () => navigate("/amigos", { replace: true }) });
+    accept.mutate(password ? { password } : {}, { onSuccess: () => navigate("/amigos", { replace: true }) });
   }
 
   return (
@@ -53,27 +55,24 @@ export function InvitePage() {
       <form className="pilha pilha--folgada" onSubmit={enviar} noValidate>
         <div className="pilha">
           <h1>{reset ? t.convite.redefinirTitulo : t.convite.ola(info.data.name.split(" ")[0] ?? info.data.name)}</h1>
-          <p className="texto-2">
-            {reset ? t.convite.redefinirTexto : `${t.convite.chamou(info.data.inviterName)} ${t.convite.crieSenha}`}
-          </p>
+          <p className="texto-2">{reset ? t.convite.redefinirTexto : `${t.convite.chamou(info.data.inviterName)} ${t.convite.jaCadastrado}`}</p>
         </div>
         {accept.isError && <p className="aviso" role="alert">{mensagemDe(accept.error)}</p>}
         <div className="pilha">
           <Field rotulo={t.convite.seuNumero} value={info.data.phoneMasked} readOnly tabIndex={-1} />
-          <Field
-            rotulo={reset ? t.campos.senhaNova : t.campos.senha}
-            ajuda={t.campos.senhaAjuda}
-            erro={erro}
-            type="password"
-            autoComplete="new-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoFocus
-          />
         </div>
-        <Button type="submit" largo ocupado={accept.isPending} disabled={!password}>
+        <Button type="submit" largo ocupado={accept.isPending}>
           {reset ? t.convite.redefinirBotao : t.convite.botao}
         </Button>
+        <Field
+          rotulo={t.convite.senhaOpcional}
+          ajuda={t.convite.senhaOpcionalAjuda}
+          erro={erro}
+          type="password"
+          autoComplete="new-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
       </form>
     </EntryLayout>
   );

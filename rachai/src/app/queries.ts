@@ -128,8 +128,11 @@ export function useUpdateMe() {
 }
 
 export function useChangePassword() {
+  const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { current: string; next: string }) => api<{ ok: true }>("/me/password", { body }),
+    mutationFn: (body: { current?: string; next: string }) => api<{ ok: true }>("/me/password", { body }),
+    // quem acabou de criar a primeira senha passa a "ter senha" sem recarregar
+    onSuccess: () => qc.setQueryData(chaves.me, (me: Me | null | undefined) => (me ? { ...me, hasPassword: true } : me)),
   });
 }
 
@@ -172,7 +175,7 @@ export function useInviteInfo(token: string) {
 export function useAcceptInvite(token: string) {
   const changed = useSessionChange();
   return useMutation({
-    mutationFn: (body: { password: string }) => api<{ user: Me }>(`/invites/${token}/accept`, { body }),
+    mutationFn: (body: { password?: string }) => api<{ user: Me }>(`/invites/${token}/accept`, { body }),
     onSuccess: (res) => changed(res.user),
   });
 }

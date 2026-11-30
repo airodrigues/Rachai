@@ -10,7 +10,7 @@ export function toPerson(u: UserRow): Person {
 }
 
 export function toMe(u: UserRow): Me {
-  return { ...toPerson(u), isOwner: u.isOwner, defaultCurrency: u.defaultCurrency };
+  return { ...toPerson(u), isOwner: u.isOwner, hasPassword: !!u.passwordHash, defaultCurrency: u.defaultCurrency };
 }
 
 /** A amizade é guardada uma vez só, com o par em ordem. */

@@ -3,10 +3,12 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
-export default defineConfig({
+// `--mode teste` usa um banco local à parte (.wrangler/state-teste), para conferir
+// telas sem tocar nos dados de quem está usando o app em desenvolvimento.
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
-    cloudflare(),
+    cloudflare(mode === "teste" ? { persistState: { path: ".wrangler/state-teste" } } : {}),
     VitePWA({
       // a pessoa decide quando atualizar: um aviso aparece e ela toca em "Atualizar"
       registerType: "prompt",
@@ -40,4 +42,4 @@ export default defineConfig({
       },
     }),
   ],
-});
+}));
