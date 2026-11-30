@@ -7,6 +7,8 @@ import { authRoutes } from "./routes/auth";
 import { balanceRoutes } from "./routes/balances";
 import { collabRoutes } from "./routes/collab";
 import { expenseRoutes, paymentRoutes } from "./routes/expenses";
+import { extraRoutes } from "./routes/extras";
+import { runRecurrences, todayInBrazil } from "./lib/recurrence";
 import { groupRoutes } from "./routes/groups";
 import { liveRoutes, liveStub } from "./routes/live";
 import { readSession } from "./auth/session";
@@ -41,6 +43,7 @@ api.route("/payments", paymentRoutes);
 api.route("/", balanceRoutes);
 api.route("/", collabRoutes);
 api.route("/live", liveRoutes);
+api.route("/", extraRoutes);
 
 const app = new Hono<AppEnv>();
 
@@ -71,6 +74,12 @@ app.get("/api/live/:id/ws", async (c) => {
 
 app.route("/api", api);
 
-export default app;
+export default {
+  fetch: app.fetch,
+  /** Cron diário: gera as ocorrências vencidas das despesas recorrentes. */
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(runRecurrences(env, todayInBrazil()));
+  },
+} satisfies ExportedHandler<Env>;
 
 export { LiveSplit } from "./live/LiveSplit";

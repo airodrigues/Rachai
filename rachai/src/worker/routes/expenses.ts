@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { DEFAULT_CATEGORY, PAYMENT_CATEGORY } from "../../shared/categories";
 import { formatMoney } from "../../shared/money";
+import { dayOf, nextOccurrence } from "../../shared/recurrence";
 import {
   expenseInputSchema,
   paymentInputSchema,
@@ -184,6 +185,11 @@ expenseRoutes.post("/", async (c) => {
       notes: body.notes?.trim() || null,
       splitType: body.split.type,
       splitInput: JSON.stringify(body.split),
+      repeatInterval: body.repeatInterval ?? "never",
+      nextRepeatDate:
+        body.repeatInterval && body.repeatInterval !== "never"
+          ? nextOccurrence(body.date, body.repeatInterval, dayOf(body.date))
+          : null,
       createdBy: c.var.user.id,
       createdAt: t,
       updatedAt: t,
@@ -227,6 +233,14 @@ expenseRoutes.put("/:id", async (c) => {
   const me = c.var.user.id;
   const t = now();
   const next = expense.version + 1;
+  // repetição: se a edição não fala nada, fica como estava; se fala, a próxima data é recalculada
+  const repeatInterval = body.repeatInterval ?? expense.repeatInterval;
+  const nextRepeatDate =
+    body.repeatInterval === undefined
+      ? expense.nextRepeatDate
+      : repeatInterval === "never"
+        ? null
+        : nextOccurrence(body.date, repeatInterval, dayOf(body.date));
   // Edição atômica, em SQL direto no D1: as partes só são trocadas se a linha da despesa
   // foi mesmo atualizada por esta requisição. Se outra edição ganhou a corrida, o UPDATE
   // não casa, o guarda `won` fica falso e nada mais muda.
@@ -236,7 +250,8 @@ expenseRoutes.put("/:id", async (c) => {
     d1
       .prepare(
         `UPDATE expenses SET description = ?1, cost_minor = ?2, currency_code = ?3, date = ?4, category_id = ?5,
-           notes = ?6, split_type = ?7, split_input = ?8, updated_by = ?9, updated_at = ?10, version = ?11
+           notes = ?6, split_type = ?7, split_input = ?8, updated_by = ?9, updated_at = ?10, version = ?11,
+           repeat_interval = ?14, next_repeat_date = ?15
          WHERE id = ?12 AND version = ?13`,
       )
       .bind(
@@ -253,6 +268,8 @@ expenseRoutes.put("/:id", async (c) => {
         next,
         id,
         body.version,
+        repeatInterval,
+        nextRepeatDate,
       ),
     d1.prepare(`DELETE FROM shares WHERE expense_id = ?1 AND ${won}`).bind(id, next, t, me),
     ...participants.map((userId) =>

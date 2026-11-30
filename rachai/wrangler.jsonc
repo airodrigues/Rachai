@@ -16,6 +16,9 @@
       "migrations_dir": "drizzle"
     }
   ],
+  "r2_buckets": [{ "binding": "RECEIPTS", "bucket_name": "rachai-recibos" }],
+  // todo dia às 9h UTC (6h em Brasília): gera as despesas recorrentes vencidas
+  "triggers": { "crons": ["0 9 * * *"] },
   "durable_objects": {
     "bindings": [{ "name": "LIVE", "class_name": "LiveSplit" }]
   },

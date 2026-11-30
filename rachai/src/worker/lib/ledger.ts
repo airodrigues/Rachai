@@ -152,6 +152,10 @@ export function toExpenseDto(e: ExpenseRow, expenseShares: { userId: string; pai
     shares: expenseShares
       .map((s) => ({ userId: s.userId, paidMinor: s.paidMinor, owedMinor: s.owedMinor }))
       .sort((a, b) => (a.userId < b.userId ? -1 : 1)),
+    repeatInterval: e.repeatInterval,
+    nextRepeatDate: e.nextRepeatDate,
+    repeatOf: e.repeatOf,
+    hasReceipt: e.receiptKey !== null,
     createdBy: e.createdBy,
     updatedBy: e.updatedBy,
     createdAt: e.createdAt,

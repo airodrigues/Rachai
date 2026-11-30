@@ -3,6 +3,7 @@ import type { Debt } from "./balances";
 import type { BillAdjustment, BillItem } from "./itemized";
 import { isCategory } from "./categories";
 import { currencyOf, MAX_MINOR } from "./money";
+import { REPEAT_INTERVALS, type RepeatInterval } from "./recurrence";
 import type { SplitInput } from "./split";
 
 /** Regras de entrada compartilhadas entre a API (validação) e o app (tipos e formulários). */
@@ -162,6 +163,8 @@ export const expenseInputSchema = z.object({
   /** Quanto cada pessoa pagou; soma tem de dar o custo. */
   paid: amountMapSchema,
   split: splitInputSchema,
+  /** Repetição: a despesa volta sozinha a cada período. Ausente na edição mantém o que estava. */
+  repeatInterval: z.enum(REPEAT_INTERVALS).optional(),
   /** Só na edição: a versão em que a pessoa se baseou. */
   version: z.number().int().optional(),
 });
@@ -199,12 +202,28 @@ export type ExpenseDto = {
   /** A divisão como foi digitada; em despesa vinda da divisão ao vivo, a conta por itens. */
   split: SplitInput | { type: "itemized"; items: BillItem[]; adjustments: BillAdjustment[] } | null;
   shares: ShareDto[];
+  repeatInterval: RepeatInterval;
+  /** Quando a próxima ocorrência será gerada, se a despesa se repete. */
+  nextRepeatDate: string | null;
+  /** Em ocorrência gerada: a despesa recorrente de origem. */
+  repeatOf: string | null;
+  hasReceipt: boolean;
   createdBy: string;
   updatedBy: string | null;
   createdAt: number;
   updatedAt: number;
   deletedAt: number | null;
   version: number;
+};
+
+export type GroupTotals = {
+  currencies: {
+    currency: string;
+    totalMinor: number;
+    byCategory: { categoryId: string; amountMinor: number }[];
+    byMonth: { month: string; amountMinor: number }[];
+    byPerson: { userId: string; name: string; paidMinor: number; owedMinor: number }[];
+  }[];
 };
 
 export type ExpenseList = { expenses: ExpenseDto[]; people: Person[] };
