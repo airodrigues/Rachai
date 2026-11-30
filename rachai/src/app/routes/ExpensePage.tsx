@@ -1,14 +1,17 @@
-import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, MessageCircle, Pencil, Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router";
 import { categoryOf } from "../../shared/categories";
+import { whatsappShareLink } from "../../shared/invite-text";
 import { formatMoney } from "../../shared/money";
 import type { Me } from "../../shared/schemas";
+import { expenseShareText } from "../../shared/whatsapp";
 import { mensagemDe } from "../api";
 import { dataLonga, instante } from "../format";
 import { useExpense, useExpenseDeletion, useGroups } from "../queries";
 import { t } from "../strings";
 import { Avatar, EmptyState, Loading, useToast } from "../ui/bits";
 import { Button, classeBotao, IconButton } from "../ui/Button";
+import { Comments } from "../ui/Comments";
 import { CategoryIcon, MinhaParte } from "../ui/ledger";
 
 export function ExpensePage({ me }: { me: Me }) {
@@ -129,6 +132,36 @@ export function ExpensePage({ me }: { me: Me }) {
       )}
 
       <p className="pagina__bloco pequeno texto-2">{t.despesa.lancadaPor(nome(e.createdBy), instante(e.createdAt))}</p>
+
+      {!e.isPayment && !e.deletedAt && (
+        <div className="pagina__bloco linha-acoes">
+          <a
+            className={classeBotao({ variante: "whatsapp" })}
+            target="_blank"
+            rel="noopener noreferrer"
+            href={whatsappShareLink(
+              expenseShareText({
+                description: e.description,
+                total: dinheiro(e.costMinor),
+                date: dataLonga(e.date),
+                groupName: grupo?.name ?? null,
+                payers: e.shares.filter((s) => s.paidMinor > 0).map((s) => nomes.get(s.userId)?.name ?? "?"),
+                parts: e.shares
+                  .filter((s) => s.owedMinor > 0)
+                  .map((s) => ({ name: nomes.get(s.userId)?.name ?? "?", owed: dinheiro(s.owedMinor) })),
+                url: `${location.origin}/despesas/${e.id}`,
+              }),
+            )}
+          >
+            <span className="botao__icone" aria-hidden="true">
+              <MessageCircle />
+            </span>
+            {t.whatsapp.enviar}
+          </a>
+        </div>
+      )}
+
+      <Comments expenseId={e.id} me={me.id} />
     </>
   );
 }

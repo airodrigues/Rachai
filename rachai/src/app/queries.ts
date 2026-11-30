@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
+  ActivityFeed,
   BalancesOverview,
+  CommentDto,
+  GroupInviteInfo,
   ExpenseDto,
   ExpenseInput,
   ExpenseList,
@@ -31,7 +34,7 @@ export const chaves = {
 export type ExpenseFilter = { groupId?: string; friendId?: string; deleted?: boolean };
 
 /** Tudo que depende de despesas, grupos ou pessoas. Qualquer escrita invalida o conjunto. */
-const LIVRO = new Set(["balances", "friend", "groups", "group", "expenses", "expense", "people"]);
+const LIVRO = new Set(["balances", "friend", "groups", "group", "expenses", "expense", "people", "activity"]);
 
 export function useRefreshLedger() {
   const qc = useQueryClient();
@@ -198,7 +201,19 @@ export function useGroupAction(groupId: string) {
   return useMutation({
     mutationFn: (
       acao:
-        | { tipo: "editar"; body: { name?: string; groupType?: string; simplifyByDefault?: boolean; version: number } }
+        | {
+            tipo: "editar";
+            body: {
+              name?: string;
+              groupType?: string;
+              simplifyByDefault?: boolean;
+              whatsappUrl?: string | null;
+              defaultSplit?: unknown;
+              version: number;
+            };
+          }
+        | { tipo: "gerarLink" }
+        | { tipo: "revogarLink" }
         | { tipo: "adicionar"; personId: string }
         | { tipo: "remover"; userId: string }
         | { tipo: "excluir" }
@@ -211,6 +226,10 @@ export function useGroupAction(groupId: string) {
           return api<unknown>(`/groups/${groupId}/members`, { body: { personId: acao.personId } });
         case "remover":
           return api<unknown>(`/groups/${groupId}/members/${acao.userId}`, { method: "DELETE" });
+        case "gerarLink":
+          return api<unknown>(`/groups/${groupId}/invite-link`, { method: "POST" });
+        case "revogarLink":
+          return api<unknown>(`/groups/${groupId}/invite-link`, { method: "DELETE" });
         case "excluir":
           return api<unknown>(`/groups/${groupId}`, { method: "DELETE" });
         case "restaurar":
@@ -271,6 +290,78 @@ export function useCreatePayment() {
   const refresh = useRefreshLedger();
   return useMutation({
     mutationFn: (body: PaymentInput) => api<ExpenseReply>("/payments", { body }),
+    onSettled: refresh,
+  });
+}
+
+/* ---------- Colaboração ---------- */
+
+export function useSaveNotes(groupId: string) {
+  const refresh = useRefreshLedger();
+  return useMutation({
+    mutationFn: (body: { text: string; version: number }) => api<unknown>(`/groups/${groupId}/notes`, { method: "PUT", body }),
+    onSuccess: refresh,
+  });
+}
+
+export function useGroupInvite(code: string) {
+  return useQuery({
+    queryKey: ["group-invite", code],
+    queryFn: () => api<GroupInviteInfo>(`/group-invites/${code}`),
+    retry: false,
+  });
+}
+
+export function useJoinGroup(code: string) {
+  const refresh = useRefreshLedger();
+  return useMutation({
+    mutationFn: () => api<{ groupId: string }>(`/group-invites/${code}/join`, { method: "POST" }),
+    onSuccess: refresh,
+  });
+}
+
+export function useActivity() {
+  return useQuery({
+    queryKey: ["activity"],
+    queryFn: () => api<ActivityFeed>("/activity"),
+    // novidade dos outros só chega consultando; um minuto é suficiente para uso em família
+    refetchInterval: 60_000,
+  });
+}
+
+export function useMarkActivityRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<{ ok: true }>("/activity/read", { method: "POST" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["activity"] }),
+  });
+}
+
+export function useComments(expenseId: string) {
+  return useQuery({
+    queryKey: ["comments", expenseId],
+    queryFn: async () => (await api<{ comments: CommentDto[] }>(`/expenses/${expenseId}/comments`)).comments,
+  });
+}
+
+export function useCommentAction(expenseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (acao: { tipo: "criar"; body: string } | { tipo: "apagar"; id: string }) =>
+      acao.tipo === "criar"
+        ? api<unknown>(`/expenses/${expenseId}/comments`, { body: { body: acao.body } })
+        : api<unknown>(`/comments/${acao.id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["comments", expenseId] });
+      void qc.invalidateQueries({ queryKey: ["activity"] });
+    },
+  });
+}
+
+export function useSettleAll() {
+  const refresh = useRefreshLedger();
+  return useMutation({
+    mutationFn: (body: { friendId: string; date: string }) => api<{ created: number }>("/payments/settle-all", { body }),
     onSettled: refresh,
   });
 }

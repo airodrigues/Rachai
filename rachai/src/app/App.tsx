@@ -10,7 +10,8 @@ import { ExpensePage } from "./routes/ExpensePage";
 import { FriendPage } from "./routes/FriendPage";
 import { GroupPage } from "./routes/GroupPage";
 import { GroupsPage } from "./routes/GroupsPage";
-import { ActivityPage } from "./routes/Placeholders";
+import { ActivityPage } from "./routes/ActivityPage";
+import { JoinGroupPage } from "./routes/JoinGroupPage";
 import { SetupPage } from "./routes/SetupPage";
 import { AppShell } from "./shell/AppShell";
 import { Loading } from "./ui/bits";
@@ -42,13 +43,16 @@ export function App() {
           <Route path="/despesas/nova" element={<ExpenseFormPage me={user} />} />
           <Route path="/despesas/:id" element={<ExpensePage me={user} />} />
           <Route path="/despesas/:id/editar" element={<ExpenseFormPage me={user} />} />
-          <Route path="/atividade" element={<ActivityPage />} />
+          <Route path="/atividade" element={<ActivityPage me={user} />} />
+          <Route path="/g/:code" element={<JoinGroupPage />} />
           <Route path="/conta" element={<AccountPage me={user} />} />
           <Route path="*" element={<Navigate to="/amigos" replace />} />
         </Route>
       ) : (
         <>
           <Route path="/entrar" element={<LoginPage />} />
+          {/* quem chega por link de grupo sem sessão entra e continua no mesmo endereço */}
+          <Route path="/g/:code" element={<LoginPage />} />
           <Route path="/instalar" element={<SetupPage />} />
           <Route path="*" element={<Navigate to="/entrar" replace />} />
         </>

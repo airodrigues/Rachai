@@ -374,7 +374,6 @@ a.caderneta__linha:hover {
 @keyframes folha-sobe {
   from {
     transform: translateY(24px);
-    opacity: 0;
   }
 }
 @media (min-width: 720px) {

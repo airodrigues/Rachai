@@ -1,4 +1,4 @@
-import { ArrowLeft, HandCoins, Plus, ReceiptText, Settings2, UserPlus } from "lucide-react";
+import { ArrowLeft, HandCoins, MessageCircle, Plus, ReceiptText, Settings2, UserPlus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { formatMoney } from "../../shared/money";
@@ -13,6 +13,7 @@ import { Field } from "../ui/Field";
 import { ExpenseRows, Saldos } from "../ui/ledger";
 import { SettleSheet, type AcertoSugerido } from "../ui/SettleSheet";
 import { Sheet } from "../ui/Sheet";
+import { GroupInviteSection, NotesBlock, WhatsAppSection } from "./GroupExtras";
 import { GroupIcon } from "./GroupsPage";
 
 export function GroupPage({ me }: { me: Me }) {
@@ -97,6 +98,14 @@ export function GroupPage({ me }: { me: Me }) {
             <Button variante="contorno" icone={<HandCoins />} onClick={() => setAcerto({ aberta: true, sugestao: sugestaoPadrao })}>
               {t.amigo.acertar}
             </Button>
+            {g.whatsappUrl && (
+              <a className={classeBotao({ variante: "whatsapp" })} href={g.whatsappUrl} target="_blank" rel="noopener noreferrer">
+                <span className="botao__icone" aria-hidden="true">
+                  <MessageCircle />
+                </span>
+                {t.whatsapp.titulo}
+              </a>
+            )}
           </div>
 
           {g.debts.length > 0 && (
@@ -112,6 +121,8 @@ export function GroupPage({ me }: { me: Me }) {
               </Comanda>
             </div>
           )}
+
+          <NotesBlock group={g} />
         </>
       )}
 
@@ -259,6 +270,9 @@ function GroupSettingsSheet({
             <p className="pequeno texto-2">{people.data?.length ? t.grupo.todosJaEstao : t.grupo.semAmigos}</p>
           )}
         </div>
+
+        <WhatsAppSection group={group} />
+        <GroupInviteSection group={group} />
 
         <div className="secao">
           <p className="pequeno texto-2">{t.grupo.excluirAviso}</p>

@@ -1,5 +1,5 @@
 import { ArrowLeft } from "lucide-react";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { CATEGORIES, DEFAULT_CATEGORY } from "../../shared/categories";
 import { CURRENCIES, formatMoney, formatMoneyInput, parseMoney } from "../../shared/money";
@@ -7,7 +7,7 @@ import type { ExpenseDto, ExpenseInput, GroupSummary, Me, Person } from "../../s
 import { computeSplit, SPLIT_TYPES, validatePaid, type SplitInput, type SplitType } from "../../shared/split";
 import { ApiError, mensagemDe } from "../api";
 import { hojeISO } from "../format";
-import { useExpense, useGroup, useGroups, usePeople, useSaveExpense } from "../queries";
+import { useExpense, useGroup, useGroupAction, useGroups, usePeople, useSaveExpense } from "../queries";
 import { t } from "../strings";
 import { Avatar, EmptyState, Loading, useToast } from "../ui/bits";
 import { Button, IconButton } from "../ui/Button";
@@ -106,6 +106,9 @@ function ExpenseForm({
   });
 
   const group = useGroup(groupId);
+  const groupAction = useGroupAction(groupId);
+  const [guardarPadrao, setGuardarPadrao] = useState(false);
+  const [padraoAplicado, setPadraoAplicado] = useState<string | null>(null);
   const participantes: Person[] = useMemo(() => {
     if (groupId) return group.data?.members ?? [];
     const conhecidos = new Map([...friends, ...extraPeople].map((p) => [p.id, p]));
@@ -151,6 +154,21 @@ function ExpenseForm({
   const [ajuste, setAjuste] = useState<Record<string, number | null>>(() =>
     inicial?.type === "adjustment" ? { ...inicial.adjustments } : {},
   );
+
+  // despesa nova num grupo com divisão padrão já abre com ela preenchida
+  useEffect(() => {
+    const g = group.data;
+    if (expense || !g || padraoAplicado === g.id) return;
+    setPadraoAplicado(g.id);
+    const d = g.defaultSplit;
+    if (!d) return;
+    setSplitType(d.type);
+    if (d.type === "equal") setFora(new Set(g.members.map((m) => m.id).filter((u) => !d.userIds.includes(u))));
+    if (d.type === "exact") setExact({ ...d.amounts });
+    if (d.type === "percent") setPercent(Object.fromEntries(Object.entries(d.percents).map(([k, v]) => [k, centesimosParaTexto(v)])));
+    if (d.type === "shares") setCotas(Object.fromEntries(Object.entries(d.shares).map(([k, v]) => [k, centesimosParaTexto(v)])));
+    if (d.type === "adjustment") setAjuste({ ...d.adjustments });
+  }, [group.data, expense, padraoAplicado]);
 
   /* a divisão como a API espera, restrita a quem participa agora */
   let entradaInvalida = false;
@@ -272,6 +290,9 @@ function ExpenseForm({
     save.mutate(body, {
       onSuccess: (res) => {
         avisar(t.despesa.salva);
+        if (groupId && guardarPadrao && group.data) {
+          groupAction.mutate({ tipo: "editar", body: { defaultSplit: split, version: group.data.version } });
+        }
         if (expense) navigate(`/despesas/${res.expense.id}`, { replace: true });
         else if (groupId) navigate(`/grupos/${groupId}`, { replace: true });
         else if (friendIds.size === 1) navigate(`/amigos/${[...friendIds][0]}`, { replace: true });
@@ -490,6 +511,12 @@ function ExpenseForm({
                   <p className={`divisao__rodape ${avisoDivisao.ok ? "tom-receber" : "tom-pagar"}`} role="status">
                     {avisoDivisao.texto}
                   </p>
+                )}
+                {groupId && splitType !== "exact" && (
+                  <label className="interruptor">
+                    <input type="checkbox" checked={guardarPadrao} onChange={(e) => setGuardarPadrao(e.target.checked)} />
+                    <span>{t.padrao.usar}</span>
+                  </label>
                 )}
               </div>
             </>

@@ -1,6 +1,7 @@
 import { Activity, CircleUserRound, HeartHandshake, UsersRound, type LucideIcon } from "lucide-react";
 import { NavLink, Outlet } from "react-router";
 import type { Me } from "../../shared/schemas";
+import { useActivity } from "../queries";
 import { t } from "../strings";
 import { Avatar, Marca } from "../ui/bits";
 
@@ -13,6 +14,9 @@ const AREAS: { to: string; rotulo: string; Icone: LucideIcon }[] = [
 
 /** Casca do app logado: abas embaixo no celular, barra lateral a partir de 900 px. */
 export function AppShell({ me }: { me: Me }) {
+  const naoLidas = useActivity().data?.unread ?? 0;
+  const marca = (to: string) =>
+    to === "/atividade" && naoLidas > 0 ? <span className="ponto" role="img" aria-label={t.feed.naoLidas(naoLidas)} /> : null;
   return (
     <div className="casca">
       <aside className="lateral">
@@ -22,6 +26,7 @@ export function AppShell({ me }: { me: Me }) {
             <NavLink key={to} to={to} className="lateral__item">
               <Icone aria-hidden="true" />
               {rotulo}
+              {marca(to)}
             </NavLink>
           ))}
         </nav>
@@ -42,6 +47,7 @@ export function AppShell({ me }: { me: Me }) {
           <NavLink key={to} to={to} className="abas__item">
             <span className="abas__marca">
               <Icone aria-hidden="true" />
+              {marca(to)}
             </span>
             {rotulo}
           </NavLink>

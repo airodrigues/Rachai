@@ -1,11 +1,14 @@
 import { ArrowLeft, Copy, HandCoins, MessageCircle, Plus, ReceiptText } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { whatsappLink } from "../../shared/invite-text";
+import { formatMoney } from "../../shared/money";
 import { formatPhone } from "../../shared/phone";
 import type { InviteLink, Me, Money } from "../../shared/schemas";
+import { reminderText } from "../../shared/whatsapp";
 import { mensagemDe } from "../api";
-import { textoSaldo } from "../format";
-import { useExpenses, useFriend, useInvitePerson } from "../queries";
+import { hojeISO, primeiroNome, textoSaldo } from "../format";
+import { useExpenses, useFriend, useInvitePerson, useSettleAll } from "../queries";
 import { t } from "../strings";
 import { Avatar, EmptyState, Loading, useToast } from "../ui/bits";
 import { Button, classeBotao, IconButton } from "../ui/Button";
@@ -39,6 +42,7 @@ export function FriendPage({ me }: { me: Me }) {
   const friend = useFriend(id);
   const expenses = useExpenses({ friendId: id });
   const invite = useInvitePerson();
+  const settleAll = useSettleAll();
   const avisar = useToast();
   const [acertando, setAcertando] = useState(false);
   const [convite, setConvite] = useState<InviteLink | null>(null);
@@ -54,6 +58,8 @@ export function FriendPage({ me }: { me: Me }) {
 
   const { person, balances, contexts } = friend.data;
   const sugestao = sugestaoDeAcerto(me.id, person.id, contexts);
+  const saldosAbertos = contexts.reduce((n, ctx) => n + ctx.balances.length, 0);
+  const aReceber = balances.filter((m) => m.amountMinor > 0);
 
   function convidar() {
     invite.mutate(person.id, {
@@ -100,6 +106,40 @@ export function FriendPage({ me }: { me: Me }) {
         <Button variante="contorno" icone={<HandCoins />} onClick={() => setAcertando(true)}>
           {t.amigo.acertar}
         </Button>
+        {saldosAbertos > 1 && (
+          <Button
+            variante="contorno"
+            ocupado={settleAll.isPending}
+            onClick={() =>
+              settleAll.mutate(
+                { friendId: person.id, date: hojeISO() },
+                { onSuccess: (res) => avisar(t.tudo.feito(res.created)), onError: (err) => avisar(mensagemDe(err), { erro: true }) },
+              )
+            }
+          >
+            {t.tudo.botao}
+          </Button>
+        )}
+        {person.phone && aReceber.length > 0 && (
+          <a
+            className={classeBotao({ variante: "whatsapp" })}
+            target="_blank"
+            rel="noopener noreferrer"
+            href={whatsappLink(
+              person.phone,
+              reminderText({
+                firstName: primeiroNome(person.name),
+                amounts: aReceber.map((m) => formatMoney(m.amountMinor, m.currency)),
+                url: location.origin,
+              }),
+            )}
+          >
+            <span className="botao__icone" aria-hidden="true">
+              <MessageCircle />
+            </span>
+            {t.whatsapp.lembrar}
+          </a>
+        )}
         {person.phone && person.registrationStatus !== "confirmed" && (
           <Button variante="whatsapp" icone={<MessageCircle />} onClick={convidar} ocupado={invite.isPending}>
             {person.registrationStatus === "invited" ? t.amigos.reenviar : t.amigos.convidar}

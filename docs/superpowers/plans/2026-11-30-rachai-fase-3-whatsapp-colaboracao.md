@@ -31,7 +31,7 @@
 - `createWhatsappGroupLink(phonesE164: string[]): string` — `https://api.whatsapp.com/create/group?participants=<dígitos separados por vírgula>` (formato deduzido do APK; comportamento fora do app nativo a conferir num aparelho).
 - `expenseShareText`, `reminderText`, `groupDescriptionText`, `groupInviteText`.
 
-- [ ] Testes do item 1 do Review Focus e dos textos. Implementar.
+- [x] Testes do item 1 do Review Focus e dos textos. Implementar.
 
 ### Task 2: Migração 3
 
@@ -44,7 +44,7 @@
 - Grupo: `PATCH` passa a aceitar `whatsappUrl` e `defaultSplit`; `PUT /api/groups/:id/notes {text, version}`; `POST|DELETE /api/groups/:id/invite-link`; `GET /api/group-invites/:code`; `POST /api/group-invites/:code/join`.
 - `POST /api/payments/settle-all {friendId, date}`.
 
-- [ ] Testes dos itens 2 a 5 do Review Focus. Implementar.
+- [x] Testes dos itens 2 a 5 do Review Focus. Implementar.
 
 ### Task 4: Telas
 
@@ -53,4 +53,4 @@
 - Amigo: lembrar pelo WhatsApp quando a pessoa deve; acertar tudo.
 - Atividade: feed e marca de não lidas na aba.
 
-- [ ] Conferir no navegador.
+- [x] Conferir no navegador.

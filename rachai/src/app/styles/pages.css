@@ -369,3 +369,69 @@
 .revisao li + li {
   border-top: 1px solid var(--pauta);
 }
+
+/* ---------- Fase 3: notas, QR, comentários, atividade ---------- */
+.notas {
+  display: grid;
+  gap: var(--e2);
+  padding: var(--e3) var(--e4) var(--e4);
+  background: var(--folha);
+  border: 1px solid var(--pauta);
+  border-left: 4px solid var(--via-rosa);
+  border-radius: 0 var(--raio-controle) var(--raio-controle) 0;
+}
+.notas__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e3);
+}
+.notas__texto {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.qr {
+  display: block;
+  width: 220px;
+  height: 220px;
+  padding: var(--e2);
+  background: #fff;
+  border-radius: var(--raio-controle);
+  border: 1px solid var(--pauta);
+}
+.comentar {
+  display: flex;
+  gap: var(--e2);
+  align-items: stretch;
+}
+.comentar .campo__entrada {
+  flex: 1;
+  min-width: 0;
+}
+.caderneta__linha--nova {
+  background: var(--via-amarela-suave);
+}
+.caderneta__titulo--livre {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.abas__marca,
+.lateral__item {
+  position: relative;
+}
+.ponto {
+  position: absolute;
+  top: 2px;
+  right: 8px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--pagar);
+  border: 2px solid var(--folha);
+}
+.lateral__item .ponto {
+  position: static;
+  margin-left: auto;
+  border: 0;
+}
