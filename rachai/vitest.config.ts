@@ -5,7 +5,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [
     cloudflareTest(async () => {
-      const migrations = await readD1Migrations(path.join(__dirname, "drizzle"));
+      const migrations = await readD1Migrations(path.join(import.meta.dirname, "drizzle"));
       return {
         wrangler: { configPath: "./wrangler.jsonc" },
         miniflare: {

@@ -4,6 +4,9 @@ import { sameOriginWrites } from "./auth/middleware";
 import { getDb } from "./db/client";
 import { HttpError, type AppEnv } from "./lib/http";
 import { authRoutes } from "./routes/auth";
+import { balanceRoutes } from "./routes/balances";
+import { expenseRoutes, paymentRoutes } from "./routes/expenses";
+import { groupRoutes } from "./routes/groups";
 import { inviteRoutes } from "./routes/invites";
 import { meRoutes } from "./routes/me";
 import { peopleRoutes } from "./routes/people";
@@ -29,6 +32,10 @@ api.route("/auth", authRoutes);
 api.route("/me", meRoutes);
 api.route("/people", peopleRoutes);
 api.route("/invites", inviteRoutes);
+api.route("/groups", groupRoutes);
+api.route("/expenses", expenseRoutes);
+api.route("/payments", paymentRoutes);
+api.route("/", balanceRoutes);
 
 const app = new Hono<AppEnv>();
 

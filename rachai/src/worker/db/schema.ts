@@ -91,4 +91,108 @@ export const friendships = sqliteTable(
   ],
 );
 
+export const GROUP_TYPES = ["home", "trip", "couple", "friends", "event", "other"] as const;
+export type GroupType = (typeof GROUP_TYPES)[number];
+
+export const groups = sqliteTable("groups", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  groupType: text("group_type", { enum: GROUP_TYPES }).notNull().default("other"),
+  simplifyByDefault: integer("simplify_by_default", { mode: "boolean" }).notNull().default(false),
+  /** Divisão sugerida ao lançar despesa neste grupo (JSON de SplitInput). */
+  defaultSplit: text("default_split"),
+  whiteboard: text("whiteboard"),
+  whiteboardUpdatedAt: integer("whiteboard_updated_at"),
+  whiteboardUpdatedBy: text("whiteboard_updated_by"),
+  whiteboardVersion: integer("whiteboard_version").notNull().default(0),
+  whatsappUrl: text("whatsapp_url"),
+  inviteCode: text("invite_code"),
+  avatarKey: text("avatar_key"),
+  createdBy: text("created_by")
+    .notNull()
+    .references(() => users.id),
+  deletedAt: integer("deleted_at"),
+  deletedBy: text("deleted_by"),
+  ...tracked,
+});
+
+export const groupMembers = sqliteTable(
+  "group_members",
+  {
+    groupId: text("group_id")
+      .notNull()
+      .references(() => groups.id),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id),
+    addedBy: text("added_by"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [uniqueIndex("group_members_pk").on(t.groupId, t.userId), index("group_members_user_idx").on(t.userId)],
+);
+
+export const SPLIT_TYPE_VALUES = ["equal", "exact", "percent", "shares", "adjustment", "itemized", "payment"] as const;
+export const REPEAT_INTERVALS = ["never", "daily", "weekly", "fortnightly", "monthly", "yearly"] as const;
+export type RepeatInterval = (typeof REPEAT_INTERVALS)[number];
+
+export const expenses = sqliteTable(
+  "expenses",
+  {
+    id: text("id").primaryKey(),
+    /** Gerado por quem cria; reenviar a mesma criação não duplica. */
+    guid: text("guid").notNull(),
+    /** Nulo: despesa entre amigos, fora de grupo. */
+    groupId: text("group_id").references(() => groups.id),
+    description: text("description").notNull(),
+    costMinor: integer("cost_minor").notNull(),
+    currencyCode: text("currency_code").notNull(),
+    /** Dia de calendário, AAAA-MM-DD. */
+    date: text("date").notNull(),
+    categoryId: text("category_id").notNull().default("geral"),
+    notes: text("notes"),
+    /** Acerto entre duas pessoas, e não um gasto. */
+    isPayment: integer("is_payment", { mode: "boolean" }).notNull().default(false),
+    splitType: text("split_type", { enum: SPLIT_TYPE_VALUES }).notNull(),
+    /** O que a pessoa digitou na divisão (JSON de SplitInput), para a edição reabrir igual. */
+    splitInput: text("split_input"),
+    creationMethod: text("creation_method"),
+    repeatInterval: text("repeat_interval", { enum: REPEAT_INTERVALS }).notNull().default("never"),
+    nextRepeatDate: text("next_repeat_date"),
+    reminderDays: integer("reminder_days"),
+    /** Despesa-modelo da qual esta foi gerada, numa recorrência. */
+    repeatOf: text("repeat_of"),
+    receiptKey: text("receipt_key"),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => users.id),
+    updatedBy: text("updated_by"),
+    deletedAt: integer("deleted_at"),
+    deletedBy: text("deleted_by"),
+    ...tracked,
+  },
+  (t) => [
+    uniqueIndex("expenses_guid_unique").on(t.guid),
+    index("expenses_group_idx").on(t.groupId, t.date),
+    index("expenses_date_idx").on(t.date),
+  ],
+);
+
+export const shares = sqliteTable(
+  "shares",
+  {
+    expenseId: text("expense_id")
+      .notNull()
+      .references(() => expenses.id),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id),
+    paidMinor: integer("paid_minor").notNull().default(0),
+    owedMinor: integer("owed_minor").notNull().default(0),
+  },
+  (t) => [uniqueIndex("shares_pk").on(t.expenseId, t.userId), index("shares_user_idx").on(t.userId)],
+);
+
 export type UserRow = typeof users.$inferSelect;
+export type GroupRow = typeof groups.$inferSelect;
+export type ExpenseRow = typeof expenses.$inferSelect;
+export type ShareDbRow = typeof shares.$inferSelect;
