@@ -464,6 +464,10 @@ a.caderneta__linha:hover {
   border-left: 6px solid var(--via-rosa);
   box-shadow: var(--sombra-papel);
 }
+.via-instalar--aviso {
+  background: var(--via-amarela-suave);
+  border-left-color: var(--via-amarela);
+}
 .via-instalar__titulo {
   font-family: var(--fonte-titulo);
   font-weight: 700;

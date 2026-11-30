@@ -252,9 +252,13 @@ Código em `rachai/`, planos em `docs/superpowers/plans/`. Nada foi publicado.
 - Divisão ao vivo com Durable Object e WebSocket, fechando em despesa por itens.
 - Recorrência (Cron diário), exportação CSV, totais com gráficos, foto do recibo (R2), lembrete no app.
 - Leitura offline do que já foi visto e fila de despesas lançadas sem conexão.
+- Leitura de recibo por foto (Workers AI): preenche a nova despesa (nome, valor, data) e os itens da divisão ao vivo; é sempre sugestão a conferir.
+- Botão de instalar o app na página inicial, na entrada e na Conta (janela do sistema no Android e computador, passo a passo no iPhone).
+- Notificações no celular (Web Push) para tudo que entra no feed de atividade, com seção na Conta para ligar, testar e desligar.
 
 **Não feito**
-- Push; leitura automática de recibo (OCR); conversão de moeda.
+- Conversão de moeda.
+- Entrega real de notificação e instalação em aparelho de verdade ainda não foram testadas (precisam do app publicado em HTTPS).
 - Foto de perfil; capa e avatar de grupo.
 - Lembrete antecipado da despesa recorrente; lembretes automáticos do grupo.
 - Fila offline para edição, exclusão e acerto.

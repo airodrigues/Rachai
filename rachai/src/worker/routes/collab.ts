@@ -10,6 +10,7 @@ import {
 import { requireUser } from "../auth/middleware";
 import { activity, comments, friendships, groupMembers, groups, users } from "../db/schema";
 import { recordActivity } from "../lib/activity";
+import { pushCtx } from "../lib/push";
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { newId, now } from "../lib/ids";
 import { memberIds } from "../lib/ledger";
@@ -63,7 +64,7 @@ collabRoutes.post("/group-invites/:code/join", requireUser, async (c) => {
       recipients: current,
       groupId: g.id,
       data: { groupName: g.name, personName: me.name },
-    });
+    }, pushCtx(c));
   }
   return c.json({ groupId: g.id });
 });

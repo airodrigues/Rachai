@@ -244,6 +244,27 @@ export const activity = sqliteTable(
   (t) => [index("activity_user_idx").on(t.userId, t.createdAt)],
 );
 
+/**
+ * Aparelhos que recebem notificação. Cada assinatura pertence a uma sessão:
+ * quando a sessão acaba (sair, troca de senha), o aparelho para de receber.
+ */
+export const pushSubscriptions = sqliteTable(
+  "push_subscriptions",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id),
+    sessionId: text("session_id").notNull(),
+    /** Endereço no serviço de push do navegador; identifica o aparelho. */
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [uniqueIndex("push_endpoint_unique").on(t.endpoint), index("push_user_idx").on(t.userId)],
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type GroupRow = typeof groups.$inferSelect;
 export type ExpenseRow = typeof expenses.$inferSelect;

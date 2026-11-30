@@ -8,6 +8,7 @@ import type { GroupTotals } from "../../shared/schemas";
 import { requireUser } from "../auth/middleware";
 import { expenses, groups, shares, users } from "../db/schema";
 import { recordActivity } from "../lib/activity";
+import { pushCtx } from "../lib/push";
 import { fail, type AppEnv, type Ctx } from "../lib/http";
 import { newId, now } from "../lib/ids";
 import { expensesWithShares, isMember, memberIds, peopleByIds } from "../lib/ledger";
@@ -232,6 +233,6 @@ extraRoutes.post("/receipts/scan", requireUser, async (c) => {
 extraRoutes.post("/friends/:id/remind", requireUser, async (c) => {
   const id = c.req.param("id");
   if (id === c.var.user.id || !(await areFriends(c.var.db, c.var.user.id, id))) fail("not_found", "Pessoa não encontrada.");
-  await recordActivity(c.var.db, { actorId: c.var.user.id, kind: "reminder", recipients: [id] });
+  await recordActivity(c.var.db, { actorId: c.var.user.id, kind: "reminder", recipients: [id] }, pushCtx(c));
   return c.json({ ok: true });
 });

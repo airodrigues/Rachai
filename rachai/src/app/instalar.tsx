@@ -63,12 +63,28 @@ export function useModoInstalar(): ModoInstalar {
   );
 }
 
-function lerDispensado(): boolean {
-  try {
-    return localStorage.getItem(DISPENSADO) === "1";
-  } catch {
-    return false;
-  }
+let dispensado = false;
+try {
+  dispensado = localStorage.getItem(DISPENSADO) === "1";
+} catch {
+  // sem armazenamento, a faixa volta a cada visita
+}
+
+/** A faixa de instalar está na tela? O convite de notificações espera a vez dele. */
+export function useFaixaInstalar(): boolean {
+  const modo = useModoInstalar();
+  const fechada = useSyncExternalStore(
+    (f) => {
+      ouvintes.add(f);
+      return () => ouvintes.delete(f);
+    },
+    () => dispensado,
+    () => false,
+  );
+  // em computador sem a janela de instalação do navegador, a faixa só atrapalharia
+  const celular = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+  if (modo === "instalado" || fechada) return false;
+  return modo !== "manual" || celular;
 }
 
 /** Botão de instalar. Some sozinho quando o app já está instalado. */
@@ -134,15 +150,12 @@ export function InstallButton({ variante, largo }: { variante?: "contorno" | "qu
 
 /** A faixa da página inicial: convida a instalar e pode ser dispensada. */
 export function InstallCard() {
-  const modo = useModoInstalar();
-  const [dispensado, setDispensado] = useState(lerDispensado);
-  // em computador sem a janela de instalação do navegador, a faixa só atrapalharia
-  const celular = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
-  if (modo === "instalado" || dispensado) return null;
-  if (modo === "manual" && !celular) return null;
+  const visivel = useFaixaInstalar();
+  if (!visivel) return null;
 
   function dispensar() {
-    setDispensado(true);
+    dispensado = true;
+    avisar();
     try {
       localStorage.setItem(DISPENSADO, "1");
     } catch {

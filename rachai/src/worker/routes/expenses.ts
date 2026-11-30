@@ -16,6 +16,7 @@ import { expenses, groups, shares, type ExpenseRow } from "../db/schema";
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { newId, now, sha256Hex } from "../lib/ids";
 import { recordActivity } from "../lib/activity";
+import { pushCtx } from "../lib/push";
 import { todayInBrazil } from "../lib/recurrence";
 import { expensesWithShares, isMember, memberIds, pairBalances, peopleByIds } from "../lib/ledger";
 import { areFriends } from "../lib/people";
@@ -107,7 +108,7 @@ export async function announce(
     expenseId,
     groupId: e.groupId,
     data: { description: e.description, costMinor: e.costMinor, currency: e.currencyCode, groupName, ...extra },
-  });
+  }, pushCtx(c));
 }
 
 async function reply(c: Ctx, id: string) {

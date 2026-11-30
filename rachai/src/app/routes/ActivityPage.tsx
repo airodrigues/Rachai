@@ -1,5 +1,6 @@
 import { Activity as ActivityIcon } from "lucide-react";
 import { Link } from "react-router";
+import { activitySentence } from "../../shared/activity-text";
 import { formatMoney } from "../../shared/money";
 import type { ActivityItem, Me } from "../../shared/schemas";
 import { mensagemDe } from "../api";
@@ -11,27 +12,7 @@ import { Button } from "../ui/Button";
 
 function frase(item: ActivityItem, me: string): string {
   const quem = item.actor.id === me ? t.feed.voce : primeiroNome(item.actor.name);
-  const d = item.data.description ?? "";
-  switch (item.kind) {
-    case "expense_created":
-      return t.feed.expense_created(quem, d);
-    case "expense_updated":
-      return t.feed.expense_updated(quem, d);
-    case "expense_deleted":
-      return t.feed.expense_deleted(quem, d);
-    case "expense_restored":
-      return t.feed.expense_restored(quem, d);
-    case "payment_created":
-      return t.feed.payment_created(quem);
-    case "comment_added":
-      return t.feed.comment_added(quem, d);
-    case "group_created":
-      return t.feed.group_created(quem, item.data.groupName ?? "");
-    case "group_joined":
-      return t.feed.group_joined(item.data.personName ?? quem, item.data.groupName ?? "");
-    case "reminder":
-      return t.feed.reminder(quem);
-  }
+  return activitySentence(item.kind, quem, item.data);
 }
 
 function detalhe(item: ActivityItem): string {

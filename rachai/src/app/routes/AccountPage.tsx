@@ -4,6 +4,7 @@ import { formatPhone } from "../../shared/phone";
 import { PASSWORD_MIN, type Me } from "../../shared/schemas";
 import { mensagemDe } from "../api";
 import { InstallButton, useModoInstalar } from "../instalar";
+import { PushSection } from "../push";
 import { useChangePassword, useLogout, useUpdateMe } from "../queries";
 import { MOEDAS, t } from "../strings";
 import { useTema, type Tema } from "../tema";
@@ -78,6 +79,8 @@ export function AccountPage({ me }: { me: Me }) {
         </div>
         <p className="pequeno texto-2">{t.conta.aparenciaAjuda}</p>
       </div>
+
+      <PushSection />
 
       {modoInstalar !== "instalado" && (
         <div className="pagina__bloco secao">

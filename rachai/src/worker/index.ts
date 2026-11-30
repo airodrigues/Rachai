@@ -15,6 +15,7 @@ import { readSession } from "./auth/session";
 import { inviteRoutes } from "./routes/invites";
 import { meRoutes } from "./routes/me";
 import { peopleRoutes } from "./routes/people";
+import { pushRoutes } from "./routes/push";
 import { setupRoutes } from "./routes/setup";
 
 const api = new Hono<AppEnv>();
@@ -43,6 +44,7 @@ api.route("/payments", paymentRoutes);
 api.route("/", balanceRoutes);
 api.route("/", collabRoutes);
 api.route("/live", liveRoutes);
+api.route("/push", pushRoutes);
 api.route("/", extraRoutes);
 
 const app = new Hono<AppEnv>();

@@ -2,10 +2,14 @@ import type { ActivityData, ActivityKind } from "../../shared/schemas";
 import type { Db } from "../db/client";
 import { activity } from "../db/schema";
 import { newId, now } from "./ids";
+import { pushActivity, type PushCtx } from "./push";
 
 /**
  * Registra um fato no feed de cada pessoa interessada. É gravado depois da
  * escrita principal: se falhar, a despesa continua certa e só o aviso se perde.
+ *
+ * Com `push`, os destinatários também são avisados no celular. O envio roda
+ * depois da resposta quando há `waitUntil`; sem ele (cron), é aguardado aqui.
  */
 export async function recordActivity(
   db: Db,
@@ -17,6 +21,7 @@ export async function recordActivity(
     groupId?: string | null;
     data?: ActivityData;
   },
+  push?: PushCtx,
 ): Promise<void> {
   const t = now();
   const ids = [...new Set([...fact.recipients, fact.actorId])];
@@ -40,4 +45,8 @@ export async function recordActivity(
   } catch (err) {
     console.error("falha ao registrar atividade", err);
   }
+  if (!push) return;
+  const envio = pushActivity(push.env, db, fact).catch((err) => console.error("falha ao notificar", err));
+  if (push.waitUntil) push.waitUntil(envio);
+  else await envio;
 }

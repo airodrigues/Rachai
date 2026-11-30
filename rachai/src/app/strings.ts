@@ -1,3 +1,5 @@
+import { FRASES_ATIVIDADE } from "../shared/activity-text";
+
 /** Todo texto visível do app mora aqui, para permitir outro idioma depois. */
 export const t = {
   app: {
@@ -113,6 +115,21 @@ export const t = {
     sair: "Sair",
     instalarTitulo: "Instalar no celular",
     instalarAjuda: "O Rachaí vira um ícone na tela inicial e abre como um app.",
+  },
+  push: {
+    titulo: "Notificações",
+    cartaoTitulo: "Fique sabendo na hora",
+    convite: "Receba um aviso no celular quando alguém lançar, editar ou acertar uma conta com você.",
+    ligar: "Ligar notificações",
+    ligou: "Notificações ligadas",
+    ligadas: "Ligadas neste aparelho.",
+    testar: "Enviar um teste",
+    testeEnviado: "Teste enviado. Ele chega em alguns segundos.",
+    desligar: "Desligar",
+    bloqueado: "As notificações do Rachaí estão bloqueadas neste navegador. Libere nas configurações do site e volte aqui.",
+    semPermissao: "Sem a sua permissão o Rachaí não consegue avisar. Toque de novo quando quiser ligar.",
+    semSuporte: "Este navegador não recebe notificações do Rachaí.",
+    instalarPrimeiro: "No iPhone, as notificações só funcionam com o Rachaí instalado na tela de início.",
   },
   instalarApp: {
     titulo: "Leve o Rachaí no celular",
@@ -311,15 +328,7 @@ export const t = {
   feed: {
     marcarLidas: "Marcar tudo como lido",
     voce: "Você",
-    expense_created: (q: string, d: string) => `${q} lançou “${d}”`,
-    expense_updated: (q: string, d: string) => `${q} editou “${d}”`,
-    expense_deleted: (q: string, d: string) => `${q} excluiu “${d}”`,
-    expense_restored: (q: string, d: string) => `${q} restaurou “${d}”`,
-    payment_created: (q: string) => `${q} registrou um acerto`,
-    comment_added: (q: string, d: string) => `${q} comentou em “${d}”`,
-    group_created: (q: string, g: string) => `${q} criou o grupo “${g}”`,
-    group_joined: (p: string, g: string) => `${p} entrou no grupo “${g}”`,
-    reminder: (q: string) => `${q} mandou um lembrete`,
+    ...FRASES_ATIVIDADE,
     naoLidas: (n: number) => (n === 1 ? "1 novidade" : `${n} novidades`),
   },
   padrao: {

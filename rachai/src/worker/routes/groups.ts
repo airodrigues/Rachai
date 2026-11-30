@@ -14,6 +14,7 @@ import { requireUser } from "../auth/middleware";
 import { friendships, groupMembers, groups, users, type GroupRow } from "../db/schema";
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { recordActivity } from "../lib/activity";
+import { pushCtx } from "../lib/push";
 import { newId, now, randomToken } from "../lib/ids";
 import {
   groupDebts,
@@ -143,7 +144,7 @@ groupRoutes.post("/", async (c) => {
     ),
   ]);
   const created = (await db.select().from(groups).where(eq(groups.id, id)))[0]!;
-  await recordActivity(db, { actorId: me, kind: "group_created", recipients: members, groupId: id, data: { groupName: body.name } });
+  await recordActivity(db, { actorId: me, kind: "group_created", recipients: members, groupId: id, data: { groupName: body.name } }, pushCtx(c));
   return c.json({ group: await detail(c, created) });
 });
 
@@ -207,7 +208,7 @@ groupRoutes.post("/:id/members", async (c) => {
       recipients: [...current, target.id],
       groupId: g.id,
       data: { groupName: g.name, personName: target.name },
-    });
+    }, pushCtx(c));
   }
   return c.json({ group: await detail(c, g) });
 });

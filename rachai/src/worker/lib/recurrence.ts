@@ -72,7 +72,7 @@ export async function runRecurrences(env: Env, todayISO: string): Promise<number
         expenseId: id,
         groupId: e.groupId,
         data: { description: e.description, costMinor: e.costMinor, currency: e.currencyCode },
-      });
+      }, { env });
       created++;
     }
     await db.update(expenses).set({ nextRepeatDate: next }).where(eq(expenses.id, e.id));

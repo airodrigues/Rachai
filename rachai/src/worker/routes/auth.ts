@@ -4,7 +4,7 @@ import { normalizePhone } from "../../shared/phone";
 import { loginSchema } from "../../shared/schemas";
 import { hashPassword, itersFromEnv, verifyPassword } from "../auth/password";
 import { createSession, destroySession, readSession } from "../auth/session";
-import { users } from "../db/schema";
+import { pushSubscriptions, users } from "../db/schema";
 import { fail, readBody, type AppEnv } from "../lib/http";
 import { now } from "../lib/ids";
 import { toMe } from "../lib/people";
@@ -73,6 +73,10 @@ authRoutes.post("/login", async (c) => {
 
 authRoutes.post("/logout", async (c) => {
   const session = await readSession(c);
-  if (session) await destroySession(c, session.sessionId);
+  if (session) {
+    // o aparelho de quem saiu para de receber notificação da conta
+    await c.var.db.delete(pushSubscriptions).where(eq(pushSubscriptions.sessionId, session.sessionId));
+    await destroySession(c, session.sessionId);
+  }
   return c.json({ ok: true });
 });

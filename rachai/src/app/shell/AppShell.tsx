@@ -2,6 +2,7 @@ import { Activity, CircleUserRound, HeartHandshake, UsersRound, type LucideIcon 
 import { NavLink, Outlet } from "react-router";
 import type { Me } from "../../shared/schemas";
 import { useOutbox, useSemRede } from "../offline";
+import { usePushSync } from "../push";
 import { useActivity } from "../queries";
 import { t } from "../strings";
 import { Avatar, Marca } from "../ui/bits";
@@ -18,6 +19,7 @@ export function AppShell({ me }: { me: Me }) {
   const naoLidas = useActivity().data?.unread ?? 0;
   const pendentes = useOutbox();
   const semRede = useSemRede();
+  usePushSync(me.id);
   const marca = (to: string) =>
     to === "/atividade" && naoLidas > 0 ? <span className="ponto" role="img" aria-label={t.feed.naoLidas(naoLidas)} /> : null;
   return (

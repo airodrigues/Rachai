@@ -32,7 +32,11 @@
     // para 100000, que é o teto do runtime; as senhas antigas são regravadas no próximo login.
     "PBKDF2_ITERS": "20000",
     // Modelo de visão que lê os recibos. Trocar aqui se outro ler melhor os seus cupons.
-    "RECEIPT_MODEL": "@cf/qwen/qwen3.8-27b"
+    "RECEIPT_MODEL": "@cf/qwen/qwen3.8-27b",
+    // Notificações (Web Push). O endereço identifica quem envia para Google, Apple e Mozilla;
+    // tem de ser um https de verdade (a Apple recusa "localhost"). As chaves ficam fora daqui:
+    // VAPID_PUBLIC_KEY e VAPID_PRIVATE_KEY vêm de `npm run push:keys` (.dev.vars local, segredos em produção).
+    "VAPID_SUBJECT": "https://rachai.maonarodaweb.com.br"
   }
   // No deploy, acrescentar:
   // "routes": [{ "pattern": "rachai.maonarodaweb.com.br", "custom_domain": true }]
