@@ -73,6 +73,11 @@ export function LiveNewPage({ me }: { me: Me }) {
           desconto: a.amountMinor < 0,
         })),
       );
+    } else if (s.totalMinor) {
+      // recibo só com o valor (maquininha de cartão): o total entra como uma linha única,
+      // para a pessoa ver o que foi lido e, se quiser, desmembrar em itens
+      setLinhas([{ chave: proxima++, nome: s.merchant ?? t.leitura.linhaUnica, valor: formatMoneyInput(s.totalMinor, currency) }]);
+      setAjustes([]);
     }
   }
 
