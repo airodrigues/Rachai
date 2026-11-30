@@ -4,6 +4,7 @@ import { formatPhone, normalizePhone } from "../../shared/phone";
 import type { Person } from "../../shared/schemas";
 import type { ContactEntry } from "../../shared/vcard";
 import { api, mensagemDe } from "../api";
+import { registrar } from "../diag";
 import { escolherDaAgenda, lerArquivosDeContato, limparNumero, podeEscolherDaAgenda } from "../contacts";
 import { useAddPerson, useRefreshLedger } from "../queries";
 import { t } from "../strings";
@@ -57,7 +58,10 @@ export function AddPeopleSheet({
   const escolhendo = useRef(false);
 
   function fechar() {
-    if (escolhendo.current) return;
+    if (escolhendo.current) {
+      registrar("agenda", { passo: "folha-quis-fechar" });
+      return;
+    }
     setRecado(null);
     setName("");
     setPhone("");
@@ -91,6 +95,7 @@ export function AddPeopleSheet({
 
   async function receber(contatos: ContactEntry[]) {
     const lista = paraCandidatos(contatos);
+    registrar("agenda", { passo: "revisao", recebidos: contatos.length, candidatos: lista.length, validos: lista.filter((c) => c.valido).length });
     if (lista.length === 0) {
       setRecado(t.pessoas.nenhumContato);
       return;
@@ -106,7 +111,7 @@ export function AddPeopleSheet({
     try {
       const r = await escolherDaAgenda();
       if (r.erro) setRecado(t.pessoas.agendaFalhou(r.erro));
-      else if (r.escolhidos === 0) setRecado(null);
+      else if (r.escolhidos === 0) setRecado(t.pessoas.nadaEscolhido);
       else if (r.contatos.length === 0) setRecado(t.pessoas.semTelefone);
       else await receber(r.contatos);
     } finally {

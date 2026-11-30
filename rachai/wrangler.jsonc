@@ -38,5 +38,7 @@
     // VAPID_PUBLIC_KEY e VAPID_PRIVATE_KEY vêm de `npm run push:keys` (.dev.vars local, segredos em produção).
     "VAPID_SUBJECT": "https://rachai.maonarodaweb.com.br"
   },
+  // guarda os logs do Worker na Cloudflare (painel do Worker, aba Logs), além do `wrangler tail` ao vivo
+  "observability": { "enabled": true },
   "routes": [{ "pattern": "rachai.maonarodaweb.com.br", "custom_domain": true }]
 }

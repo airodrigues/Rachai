@@ -236,3 +236,22 @@ extraRoutes.post("/friends/:id/remind", requireUser, async (c) => {
   await recordActivity(c.var.db, { actorId: c.var.user.id, kind: "reminder", recipients: [id] }, pushCtx(c));
   return c.json({ ok: true });
 });
+
+/* ---------- Diagnóstico ---------- */
+
+/**
+ * O app conta o que aconteceu num passo que só dá para ver no celular (agenda de
+ * contatos, erro de tela). Vai para o log do Worker; nada é gravado no banco.
+ */
+extraRoutes.post("/log", requireUser, async (c) => {
+  const texto = (await c.req.text()).slice(0, 4000);
+  let corpo: { evento?: unknown; dados?: unknown } = {};
+  try {
+    corpo = JSON.parse(texto) as typeof corpo;
+  } catch {
+    // corpo ilegível: registra assim mesmo, como texto
+    corpo = { evento: "ilegivel", dados: texto.slice(0, 300) };
+  }
+  console.log("[app]", c.var.user.id.slice(0, 8), String(corpo.evento).slice(0, 40), JSON.stringify(corpo.dados ?? null).slice(0, 3000));
+  return c.json({ ok: true });
+});

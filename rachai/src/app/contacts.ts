@@ -1,4 +1,5 @@
 import { parseVCard, type ContactEntry } from "../shared/vcard";
+import { formatoDe, registrar } from "./diag";
 
 type ContactsManager = {
   select: (props: string[], opts?: { multiple?: boolean }) => Promise<{ name?: string[]; tel?: string[] }[]>;
@@ -30,9 +31,24 @@ export type Escolha = { contatos: ContactEntry[]; escolhidos: number; erro: stri
  */
 export async function escolherDaAgenda(): Promise<Escolha> {
   const m = manager();
-  if (!m) return { contatos: [], escolhidos: 0, erro: null };
+  if (!m) {
+    registrar("agenda", { passo: "sem-suporte" });
+    return { contatos: [], escolhidos: 0, erro: null };
+  }
+  registrar("agenda", { passo: "abrindo" });
   try {
     const picked = await m.select(["name", "tel"], { multiple: true });
+    registrar("agenda", {
+      passo: "voltou",
+      tipo: Array.isArray(picked) ? "lista" : typeof picked,
+      quantos: Array.isArray(picked) ? picked.length : null,
+      // só o formato: quantos nomes, e os telefones com os dígitos trocados por 9
+      contatos: (Array.isArray(picked) ? picked : []).slice(0, 8).map((c) => ({
+        chaves: Object.keys(c ?? {}),
+        nomes: (c?.name ?? []).map((n) => n.length),
+        fones: (c?.tel ?? []).map(formatoDe),
+      })),
+    });
     const contatos = picked
       .map((c) => {
         const phones = (c.tel ?? []).map(limparNumero).filter(Boolean);
@@ -42,6 +58,7 @@ export async function escolherDaAgenda(): Promise<Escolha> {
       .filter((c) => c.phones.length > 0);
     return { contatos, escolhidos: picked.length, erro: null };
   } catch (err) {
+    registrar("agenda", { passo: "erro", nome: (err as Error)?.name, msg: String((err as Error)?.message ?? err).slice(0, 300) });
     return { contatos: [], escolhidos: 0, erro: err instanceof Error ? err.message : String(err) };
   }
 }

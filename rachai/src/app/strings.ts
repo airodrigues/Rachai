@@ -177,6 +177,7 @@ export const t = {
     arquivoAjuda: "No app de contatos do celular, compartilhe o contato e salve como arquivo. Depois escolha o arquivo aqui.",
     ouDigite: "Ou digite",
     revisar: "Confira antes de adicionar",
+    nadaEscolhido: "Nenhum contato chegou do celular. Marque os contatos e toque em concluir no seletor; se já fez isso, digite o número.",
     semTelefone: "Os contatos escolhidos não têm telefone salvo. Escolha outros ou digite o número.",
     agendaFalhou: (motivo: string) => `O celular não entregou os contatos (${motivo}). Tente de novo ou digite o número.`,
     nenhumContato: "Nenhum contato com telefone foi encontrado nesse arquivo.",

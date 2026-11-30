@@ -14,6 +14,7 @@ import { ApiError } from "./api";
 import { App } from "./App";
 // importado cedo: o navegador avisa que dá para instalar antes de a tela existir
 import "./instalar";
+import { registrarErrosGlobais } from "./diag";
 import { manterCache, restaurarCache } from "./offline";
 import { aplicarTema, lerTema } from "./tema";
 import { UpdatePrompt } from "./pwa";
@@ -33,6 +34,7 @@ const queryClient = new QueryClient({
 });
 
 aplicarTema(lerTema());
+registrarErrosGlobais();
 
 // o que já foi visto volta do aparelho antes da primeira tela; depois, cada mudança é guardada
 await restaurarCache(queryClient);
