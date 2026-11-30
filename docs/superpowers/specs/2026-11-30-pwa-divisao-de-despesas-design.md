@@ -268,6 +268,7 @@ Código em `rachai/`, planos em `docs/superpowers/plans/`. Publicado em 2026-11-
 
 **Diferenças em relação ao texto aprovado**
 - Convite e redefinição de senha: só quem adicionou a pessoa, ou o dono (ver seção 7.3).
+- Agenda de contatos e arquivo de contato retirados (decisão do dono em 2026-11-30): no Android dele o Chrome devolvia zero contatos em 0,6 s, mesmo numa página de teste isolada. Pessoas entram só digitando nome e celular.
 - Entrada sem senha (pedido do dono em 2026-11-30): o link do convite abre a conta com um toque; a senha é opcional e pode ser criada depois na Conta. Sem senha, entrar em outro aparelho (ou no app instalado no iPhone) exige um link de acesso novo, enviado por quem adicionou a pessoa.
 - Divisão ao vivo: quem não tem conta entra como placeholder acrescentado por quem criou a sessão, que marca por ela; não há entrada anônima digitando o nome.
 - Recorrência vale só daqui para a frente: ligar a repetição numa despesa antiga não gera o passado.

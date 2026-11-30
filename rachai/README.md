@@ -34,7 +34,7 @@ Os testes rodam dentro do runtime do Workers, com D1, R2 e Durable Object locais
 
 ## O que só funciona com HTTPS
 
-Em `http://localhost` dá para usar quase tudo no navegador do computador. Precisam de HTTPS (ou seja, do app publicado) para serem testados no celular: instalar na tela inicial, o seletor de contatos da agenda (Chrome no Android), o service worker, as notificações e a divisão ao vivo entre dois aparelhos. No iPhone as notificações só existem com o app instalado na tela de início (iOS 16.4 ou mais novo).
+Em `http://localhost` dá para usar quase tudo no navegador do computador. Precisam de HTTPS (ou seja, do app publicado) para serem testados no celular: instalar na tela inicial, o service worker, as notificações e a divisão ao vivo entre dois aparelhos. No iPhone as notificações só existem com o app instalado na tela de início (iOS 16.4 ou mais novo).
 
 ## Publicar na Cloudflare
 

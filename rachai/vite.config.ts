@@ -35,7 +35,7 @@ export default defineConfig(({ mode }) => ({
         globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
         navigateFallback: "/index.html",
         // a API nunca passa pelo service worker: dado de saldo não pode vir de cache antigo
-        navigateFallbackDenylist: [/^\/api\//, /^\/agenda-teste/],
+        navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
         // a parte das notificações (push, toque na notificação) fica em public/push-sw.js
         importScripts: ["push-sw.js"],
