@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Tema do app. "auto" segue o aparelho; "claro" e "escuro" valem só neste aparelho
- * e ficam guardados no navegador. A mesma chave é lida por um script em `index.html`,
+ * Tema do app. Na primeira vez é o claro; depois vale o que a pessoa escolheu,
+ * guardado no navegador deste aparelho. "auto" segue o aparelho. A mesma chave é lida por um script em `index.html`,
  * antes de qualquer estilo, para a tela não piscar na cor errada ao abrir.
  */
 export type Tema = "auto" | "claro" | "escuro";
@@ -13,14 +13,14 @@ const FUNDO = { claro: "#f3f5f7", escuro: "#0e1424" } as const;
 export function lerTema(): Tema {
   try {
     const salvo = localStorage.getItem(CHAVE);
-    return salvo === "claro" || salvo === "escuro" ? salvo : "auto";
+    return salvo === "escuro" || salvo === "auto" ? salvo : "claro";
   } catch {
-    return "auto";
+    return "claro";
   }
 }
 
 // O tema é um só para a tela inteira: o botão da casca e o seletor da Conta leem daqui.
-let atual: Tema = typeof window === "undefined" ? "auto" : lerTema();
+let atual: Tema = typeof window === "undefined" ? "claro" : lerTema();
 const ouvintes = new Set<() => void>();
 const assinar = (f: () => void) => {
   ouvintes.add(f);
@@ -33,8 +33,8 @@ export function aplicarTema(tema: Tema): void {
   if (tema === "auto") delete raiz.dataset.tema;
   else raiz.dataset.tema = tema;
   try {
-    if (tema === "auto") localStorage.removeItem(CHAVE);
-    else localStorage.setItem(CHAVE, tema);
+    // "auto" também é gravado: sem nada gravado, o app abre no claro
+    localStorage.setItem(CHAVE, tema);
   } catch {
     /* sem armazenamento (aba anônima): o tema vale até fechar */
   }
@@ -47,7 +47,7 @@ export function aplicarTema(tema: Tema): void {
 }
 
 export function useTema(): [Tema, (tema: Tema) => void] {
-  const tema = useSyncExternalStore(assinar, () => atual, () => "auto" as Tema);
+  const tema = useSyncExternalStore(assinar, () => atual, () => "claro" as Tema);
   return [tema, aplicarTema];
 }
 

@@ -12,11 +12,13 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
     <script>
-      // Tema escolhido neste aparelho, aplicado antes dos estilos para a tela não piscar.
+      // Tema aplicado antes dos estilos, para a tela não piscar. Na primeira vez é o claro;
+      // depois vale o que a pessoa escolheu ("auto" = seguir o aparelho, sem atributo).
+      var t = null;
       try {
-        var t = localStorage.getItem("rachai-tema");
-        if (t === "claro" || t === "escuro") document.documentElement.dataset.tema = t;
+        t = localStorage.getItem("rachai-tema");
       } catch (e) {}
+      if (t !== "auto") document.documentElement.dataset.tema = t === "escuro" ? "escuro" : "claro";
     </script>
     <title>Rachaí</title>
   </head>
