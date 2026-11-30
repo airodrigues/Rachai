@@ -11,8 +11,8 @@
     {
       "binding": "DB",
       "database_name": "rachai",
-      // id local de desenvolvimento; trocar pelo id real ao criar o banco na Cloudflare
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // banco "rachai" na Cloudflare (criado em 2026-11-30); o desenvolvimento local usa uma cópia própria
+      "database_id": "72d126e1-ca04-420d-83e3-6633e84eedd3",
       "migrations_dir": "drizzle"
     }
   ],
@@ -37,7 +37,6 @@
     // tem de ser um https de verdade (a Apple recusa "localhost"). As chaves ficam fora daqui:
     // VAPID_PUBLIC_KEY e VAPID_PRIVATE_KEY vêm de `npm run push:keys` (.dev.vars local, segredos em produção).
     "VAPID_SUBJECT": "https://rachai.maonarodaweb.com.br"
-  }
-  // No deploy, acrescentar:
-  // "routes": [{ "pattern": "rachai.maonarodaweb.com.br", "custom_domain": true }]
+  },
+  "routes": [{ "pattern": "rachai.maonarodaweb.com.br", "custom_domain": true }]
 }

@@ -241,7 +241,7 @@ Antes de cada fase, quem constrói inspeciona com o REA as classes do APK ligada
 
 ## 11. Estado da implementação (2026-11-30)
 
-Código em `rachai/`, planos em `docs/superpowers/plans/`. Nada foi publicado.
+Código em `rachai/`, planos em `docs/superpowers/plans/`. Publicado em 2026-11-30 em `https://rachai.maonarodaweb.com.br` (Worker `rachai`, D1 `rachai`, R2 `rachai-recibos`), no plano gratuito do Workers.
 
 **Feito**
 - Conta do dono, login por celular e senha, convite e redefinição por link de WhatsApp, PWA instalável.

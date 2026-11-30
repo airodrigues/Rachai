@@ -38,7 +38,7 @@ Em `http://localhost` dá para usar quase tudo no navegador do computador. Preci
 
 ## Publicar na Cloudflare
 
-Nada disto foi executado; são os passos para quando você quiser publicar em `rachai.maonarodaweb.com.br`.
+Publicado em 2026-11-30 em `https://rachai.maonarodaweb.com.br`. Os passos abaixo ficam como registro; para publicar uma versão nova basta `npm run deploy` (e `npm run db:migrate:remote` antes, se houver migração nova). Os segredos de produção têm cópia em `.prod.vars`, que o git ignora.
 
 0. O R2 precisa estar ativado na conta (painel da Cloudflare, menu R2); em 2026-11-30 ele foi ativado na conta usada neste projeto. Sem R2, apague a linha `r2_buckets` do `wrangler.jsonc`: tudo funciona, menos a foto do recibo.
 1. Crie o banco e o bucket:
