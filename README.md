@@ -1,4 +1,4 @@
-# Rachaí
+# ![Rachaí](./.github/capa.jpg)
 
 Uma conta de restaurante, vários pedidos e uma dúvida no fim do jantar. Quanto cabe a cada pessoa? No Rachaí, o grupo pode montar a comanda ao vivo, registrar quem pagou e acompanhar os saldos entre amigos.
 
