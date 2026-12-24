@@ -25,7 +25,13 @@ function detalhe(item: ActivityItem): string {
 }
 
 const destino = (item: ActivityItem) =>
-  item.expenseId ? `/despesas/${item.expenseId}` : item.groupId ? `/grupos/${item.groupId}` : "/atividade";
+  item.expenseId
+    ? `/despesas/${item.expenseId}`
+    : item.groupId
+      ? `/grupos/${item.groupId}` + (item.kind === "group_closed" ? "?acertos=1" : "")
+      : item.kind === "reminder"
+        ? `/amigos/${item.actor.id}`
+        : "/atividade";
 
 export function ActivityPage({ me }: { me: Me }) {
   const feed = useActivity();
@@ -36,7 +42,7 @@ export function ActivityPage({ me }: { me: Me }) {
       <header className="pagina__topo">
         <h1>{t.atividade.titulo}</h1>
         {feed.data && feed.data.unread > 0 && (
-          <Button variante="contorno" pequeno ocupado={marcar.isPending} onClick={() => marcar.mutate()}>
+          <Button variante="contorno" pequeno ocupado={marcar.isPending} onClick={() => marcar.mutate(undefined)}>
             {t.feed.marcarLidas}
           </Button>
         )}
@@ -56,7 +62,13 @@ export function ActivityPage({ me }: { me: Me }) {
         <ul className="caderneta">
           {feed.data.items.map((item) => (
             <li key={item.id}>
-              <Link to={destino(item)} className={item.read ? "caderneta__linha" : "caderneta__linha caderneta__linha--nova"}>
+              <Link
+                to={destino(item)}
+                className={item.read ? "caderneta__linha" : "caderneta__linha caderneta__linha--nova"}
+                onClick={() => {
+                  if (!item.read) marcar.mutate({ id: item.id });
+                }}
+              >
                 <Avatar nome={item.actor.name} id={item.actor.id} />
                 <span className="caderneta__corpo">
                   <span className="caderneta__titulo caderneta__titulo--livre">{frase(item, me.id)}</span>

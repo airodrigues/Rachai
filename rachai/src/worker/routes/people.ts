@@ -4,7 +4,7 @@ import { inviteMessage, whatsappLink } from "../../shared/invite-text";
 import { normalizePhone } from "../../shared/phone";
 import { addPersonSchema, updatePersonSchema, type InviteKind, type InviteLink, type Person } from "../../shared/schemas";
 import { requireUser } from "../auth/middleware";
-import { friendships, invites, users } from "../db/schema";
+import { friendships, invites, users, type UserRow } from "../db/schema";
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { newId, now, linkToken, sha256Hex } from "../lib/ids";
 import { areFriends, ensureFriendship, friendOf, toPerson } from "../lib/people";
@@ -78,34 +78,35 @@ peopleRoutes.post("/", async (c) => {
   return c.json(await addPersonFor(c, body));
 });
 
-/**
- * Gera o link que a pessoa usa para criar a senha (convite) ou trocá-la
- * (redefinição). Quem gera o link o vê, então redefinir a senha de uma conta
- * já ativa fica restrito ao dono e a quem adicionou aquela pessoa.
- */
-peopleRoutes.post("/:id/invite", async (c) => {
+/** Um convite nunca vira recuperação de uma conta ativa. */
+async function friendLink(c: Ctx, kind: InviteKind) {
   const me = c.var.user;
-  const targetId = c.req.param("id");
-  const target = (await c.var.db.select().from(users).where(eq(users.id, targetId)).limit(1))[0];
+  const target = (await c.var.db.select().from(users).where(eq(users.id, c.req.param("id")!)).limit(1))[0];
   if (!target || target.id === me.id || !(await areFriends(c.var.db, me.id, target.id))) {
     fail("not_found", "Pessoa não encontrada.");
   }
-  if (!target.phone) fail("invalid", "Cadastre o celular desta pessoa para poder convidá-la.");
+  const url = await issueAccessLink(c, target, kind, null);
+  const link: InviteLink = { url, whatsappUrl: whatsappLink(target.phone!, inviteMessage(kind, me.name, url)), kind };
+  return c.json(link);
+}
 
-  const kind: InviteKind = target.registrationStatus === "confirmed" ? "reset" : "invite";
-  // Quem gera o link o vê e poderia abri-lo no lugar da pessoa. Por isso tanto o convite
-  // quanto a redefinição ficam restritos a quem adicionou aquela pessoa e ao dono: virar
-  // amigo de alguém (o que não pede aceite) não dá o direito de criar a senha dela.
-  const allowed = !target.isOwner && (me.isOwner || target.createdBy === me.id);
-  if (!allowed) {
-    fail(
-      "forbidden",
-      kind === "reset"
-        ? "Só quem adicionou esta pessoa pode enviar um link de nova senha."
-        : "Só quem adicionou esta pessoa pode enviar o convite.",
-    );
+peopleRoutes.post("/:id/invite", (c) => friendLink(c, "invite"));
+peopleRoutes.post("/:id/recovery", (c) => friendLink(c, "reset"));
+
+export function checkIssuer(c: Ctx, target: UserRow) {
+  const me = c.var.user;
+  if (target.isOwner || (!me.isOwner && target.createdBy !== me.id)) {
+    fail("forbidden", "Peça a quem adicionou esta pessoa para enviar o link de acesso.");
   }
+}
 
+export async function issueAccessLink(c: Ctx, target: UserRow, kind: InviteKind, groupId: string | null) {
+  const me = c.var.user;
+  checkIssuer(c, target);
+  if (!target.phone) fail("invalid", "Informe o celular para convidar esta pessoa.");
+  if ((kind === "reset") !== (target.registrationStatus === "confirmed")) {
+    fail("conflict", "O cadastro mudou. Atualize a página e tente novamente.");
+  }
   const token = linkToken(32);
   const t = now();
   await c.var.db.batch([
@@ -116,6 +117,7 @@ peopleRoutes.post("/:id/invite", async (c) => {
       .where(and(eq(invites.userId, target.id), isNull(invites.usedAt))),
     c.var.db.insert(invites).values({
       id: newId(),
+      groupId,
       tokenHash: await sha256Hex(token),
       userId: target.id,
       createdBy: me.id,
@@ -129,10 +131,8 @@ peopleRoutes.post("/:id/invite", async (c) => {
       .where(and(eq(users.id, target.id), ne(users.registrationStatus, "confirmed"))),
   ]);
 
-  const url = `${new URL(c.req.url).origin}/convite/${token}`;
-  const link: InviteLink = { url, whatsappUrl: whatsappLink(target.phone, inviteMessage(kind, me.name, url)), kind };
-  return c.json(link);
-});
+  return `${new URL(c.req.url).origin}/convite/${token}`;
+}
 
 /**
  * Corrige o nome ou o celular de alguém que ainda não criou a conta (número digitado

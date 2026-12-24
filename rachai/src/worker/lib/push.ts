@@ -99,7 +99,7 @@ async function sendOne(sub: Sub, corpo: Uint8Array, vapid: VapidKeys): Promise<"
       headers: {
         authorization: await autorizacao(sub, vapid),
         ttl: String(TTL_SECONDS),
-        urgency: "normal",
+        urgency: "high",
         "content-encoding": "aes128gcm",
         "content-type": "application/octet-stream",
       },
@@ -181,7 +181,7 @@ export async function pushActivity(
 ): Promise<PushResult> {
   const nada: PushResult = { sent: 0, gone: 0, failed: 0 };
   if (!vapidFrom(env)) return nada;
-  const destinatarios = [...new Set(fact.recipients)].filter((id) => id !== fact.actorId);
+  const destinatarios = [...new Set(fact.recipients)].filter((id) => fact.kind === "group_closed" || id !== fact.actorId);
   if (destinatarios.length === 0) return nada;
   const subs = await subsOf(db, destinatarios);
   if (subs.length === 0) return nada;

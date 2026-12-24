@@ -8,7 +8,7 @@ import { useRefreshLedger } from "./queries";
 import { t } from "./strings";
 import { useToast } from "./ui/bits";
 
-const CACHE_KEY = "rachai-cache-v1";
+const CACHE_KEY = "rachai-cache-v2";
 const OUTBOX_KEY = "rachai-fila-v1";
 const UM_DIA = 24 * 60 * 60 * 1000;
 
@@ -17,6 +17,7 @@ const UM_DIA = 24 * 60 * 60 * 1000;
 /** Restaura o cache salvo. Chamado uma vez, antes de montar o app. */
 export async function restaurarCache(qc: QueryClient): Promise<void> {
   try {
+    await del("rachai-cache-v1");
     const salvo = await get<{ quando: number; estado: unknown }>(CACHE_KEY);
     // cache velho demais mais atrapalha que ajuda: saldo de uma semana atrás engana
     if (salvo && Date.now() - salvo.quando < 7 * UM_DIA) hydrate(qc, salvo.estado as never);
@@ -35,13 +36,17 @@ export function manterCache(qc: QueryClient): void {
         // convite e divisão ao vivo são passageiros; o resto é o que a pessoa quer ver sem rede
         shouldDehydrateQuery: (q) =>
           q.state.status === "success" &&
-          !["invite", "group-invite", "live", "setup"].includes(String(q.queryKey[0])) &&
+          !["invite", "group-invite", "live", "setup", "passkeys", "pix"].includes(String(q.queryKey[0])) &&
           // "ninguém logado" não é algo a lembrar: só a conta de quem entrou fica guardada
           !(q.queryKey[0] === "me" && q.state.data === null),
       });
       void set(CACHE_KEY, { quando: Date.now(), estado }).catch(() => undefined);
     }, 1500);
   });
+}
+
+export async function limparCacheLeitura(): Promise<void> {
+  await del(CACHE_KEY).catch(() => undefined);
 }
 
 /** Ao sair da conta, nada da sessão anterior fica no aparelho. */

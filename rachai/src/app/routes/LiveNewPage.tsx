@@ -126,7 +126,7 @@ export function LiveNewPage({ me }: { me: Me }) {
           <Field rotulo={t.aoVivo.titulo} placeholder={t.aoVivo.tituloExemplo} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} autoFocus />
           <SelectField rotulo={t.despesa.comQuem} value={groupId} onChange={(e) => setGroupId(e.target.value)}>
             <option value="">{t.despesa.semGrupo}</option>
-            {groups.data!.groups.map((g) => (
+            {[...groups.data!.groups, ...(groups.data!.observing ?? []).filter(g => !g.deletedAt)].map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}
               </option>
@@ -157,7 +157,7 @@ export function LiveNewPage({ me }: { me: Me }) {
           )}
           <div className="formulario__duplo">
             <SelectField rotulo={t.aoVivo.pagou} value={participantes.some((p) => p.id === payer) ? payer : ""} onChange={(e) => setPayer(e.target.value)}>
-              {!participantes.some((p) => p.id === payer) && <option value="" />}
+              {!participantes.some((p) => p.id === payer) && <option value="">Escolha quem pagou</option>}
               {participantes.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.id === me.id ? t.despesa.voce : p.name}

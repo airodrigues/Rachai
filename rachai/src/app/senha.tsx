@@ -6,7 +6,7 @@ import { useChangePassword } from "./queries";
 import { t } from "./strings";
 import { useToast } from "./ui/bits";
 import { Button } from "./ui/Button";
-import { Field } from "./ui/Field";
+import { Field, PinField } from "./ui/Field";
 import { Sheet } from "./ui/Sheet";
 
 /**
@@ -17,17 +17,19 @@ import { Sheet } from "./ui/Sheet";
 const DISPENSADO = "rachai-senha-dispensada";
 
 /** Criar a senha (quem não tem) ou trocar (quem tem, informando a atual). */
-export function PasswordSheet({ aberta, aoFechar, temSenha }: { aberta: boolean; aoFechar: () => void; temSenha: boolean }) {
+export function PasswordSheet({ aberta, aoFechar, temSenha, pin = false }: { aberta: boolean; aoFechar: () => void; temSenha: boolean; pin?: boolean }) {
   const change = useChangePassword();
   const avisar = useToast();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [erro, setErro] = useState<string | null>(null);
-  const titulo = temSenha ? t.conta.trocarSenha : t.conta.criarSenha;
+  const titulo = pin ? "Trocar PIN" : temSenha ? t.conta.trocarSenha : t.conta.criarSenha;
 
   function fechar() {
     setCurrent("");
     setNext("");
+    setConfirm("");
     setErro(null);
     change.reset();
     aoFechar();
@@ -35,16 +37,20 @@ export function PasswordSheet({ aberta, aoFechar, temSenha }: { aberta: boolean;
 
   function enviar(e: FormEvent) {
     e.preventDefault();
+    if (pin && next !== confirm) {
+      setErro("Os PINs não coincidem.");
+      return;
+    }
     if (next.length < PASSWORD_MIN) {
       setErro(t.campos.senhaCurta);
       return;
     }
     setErro(null);
     change.mutate(
-      { ...(temSenha ? { current } : {}), next },
+      { ...(temSenha ? { current } : {}), next, pin },
       {
         onSuccess: () => {
-          avisar(temSenha ? t.conta.senhaTrocada : t.conta.senhaCriada);
+          avisar(pin ? "PIN atualizado." : temSenha ? t.conta.senhaTrocada : t.conta.senhaCriada);
           fechar();
         },
       },
@@ -59,7 +65,7 @@ export function PasswordSheet({ aberta, aoFechar, temSenha }: { aberta: boolean;
         <div className="pilha">
           {temSenha && (
             <Field
-              rotulo={t.campos.senhaAtual}
+              rotulo={pin ? "Senha ou PIN atual" : t.campos.senhaAtual}
               type="password"
               autoComplete="current-password"
               value={current}
@@ -67,7 +73,10 @@ export function PasswordSheet({ aberta, aoFechar, temSenha }: { aberta: boolean;
               autoFocus
             />
           )}
-          <Field
+          {pin ? <>
+            <PinField rotulo="Novo PIN" ajuda="Use 6 dígitos." valor={next} aoMudar={setNext} />
+            <PinField rotulo="Confirme o PIN" erro={erro} valor={confirm} aoMudar={setConfirm} />
+          </> : <Field
             rotulo={temSenha ? t.campos.senhaNova : t.campos.senha}
             ajuda={t.campos.senhaAjuda}
             erro={erro}
@@ -75,9 +84,9 @@ export function PasswordSheet({ aberta, aoFechar, temSenha }: { aberta: boolean;
             autoComplete="new-password"
             value={next}
             onChange={(e) => setNext(e.target.value)}
-          />
+          />}
         </div>
-        <Button type="submit" largo ocupado={change.isPending} disabled={(temSenha && !current) || !next}>
+        <Button type="submit" largo ocupado={change.isPending} disabled={(temSenha && !current) || !next || (pin && (next.length !== 6 || confirm.length !== 6))}>
           {titulo}
         </Button>
       </form>

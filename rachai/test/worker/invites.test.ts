@@ -138,7 +138,7 @@ describe("redefinição de senha", () => {
   it("quem adicionou a pessoa gera o link; a senha nova entra e as sessões antigas caem", async () => {
     const owner = await ownerCookie();
     const joana = await addAndJoin(owner, { name: "Joana", phone: "91987650011", password: "antiga12" });
-    const inv = await call("POST", "/api/people/" + joana.id + "/invite", { cookie: owner });
+    const inv = await call("POST", "/api/people/" + joana.id + "/recovery", { cookie: owner });
     expect(inv.status).toBe(200);
     expect(inv.body.kind).toBe("reset");
     const token = tokenOf(inv.body.url);
@@ -156,7 +156,7 @@ describe("redefinição de senha", () => {
     // Kiko adiciona Lia (que já tem conta) como amiga e tenta redefinir a senha dela
     const added = await call("POST", "/api/people", { cookie: kiko.cookie, body: { name: "Lia", phone: "11987650013" } });
     expect(added.body.person.id).toBe(lia.id);
-    const res = await call("POST", "/api/people/" + lia.id + "/invite", { cookie: kiko.cookie });
+    const res = await call("POST", "/api/people/" + lia.id + "/recovery", { cookie: kiko.cookie });
     expect(res.status).toBe(403);
   });
 
@@ -164,7 +164,7 @@ describe("redefinição de senha", () => {
     const owner = await ownerCookie();
     const mel = await addAndJoin(owner, { name: "Mel", phone: "11987650014" });
     const me = await call("GET", "/api/me", { cookie: owner });
-    const res = await call("POST", "/api/people/" + me.body.user.id + "/invite", { cookie: mel.cookie });
+    const res = await call("POST", "/api/people/" + me.body.user.id + "/recovery", { cookie: mel.cookie });
     expect(res.status).toBe(403);
   });
 });
@@ -257,7 +257,7 @@ describe("entrar só pelo link, sem senha", () => {
   it("link de acesso para quem já tem senha entra sem apagar a senha nem derrubar as outras sessões", async () => {
     const owner = await ownerCookie();
     const paula = await addAndJoin(owner, { name: "Paula", phone: "51987650033", password: "antiga12" });
-    const reset = await call("POST", "/api/people/" + paula.id + "/invite", { cookie: owner });
+    const reset = await call("POST", "/api/people/" + paula.id + "/recovery", { cookie: owner });
     const acc = await call("POST", "/api/invites/" + tokenOf(reset.body.url) + "/accept", { body: {} });
     expect(acc.status).toBe(200);
     expect(acc.body.user.hasPassword).toBe(true);

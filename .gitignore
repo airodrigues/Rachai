@@ -11,3 +11,7 @@ dist/
 *.log
 .DS_Store
 .prod.vars
+.codex-attachments/
+.env
+.env.*
+!.env.example

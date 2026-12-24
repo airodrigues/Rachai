@@ -23,6 +23,7 @@ export const users = sqliteTable(
     passwordIters: integer("password_iters"),
     registrationStatus: text("registration_status", { enum: REGISTRATION_STATUSES }).notNull().default("dummy"),
     isOwner: integer("is_owner", { mode: "boolean" }).notNull().default(false),
+    pix: text("pix"),
     defaultCurrency: text("default_currency").notNull().default("BRL"),
     avatarKey: text("avatar_key"),
     failedLogins: integer("failed_logins").notNull().default(0),
@@ -48,6 +49,32 @@ export const sessions = sqliteTable(
   (t) => [index("sessions_user_idx").on(t.userId)],
 );
 
+export const passkeys = sqliteTable(
+  "passkeys",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    publicKey: text("public_key").notNull(),
+    counter: integer("counter").notNull(),
+    label: text("label").notNull(),
+    createdAt: integer("created_at").notNull(),
+    lastUsedAt: integer("last_used_at"),
+  },
+  (t) => [index("passkeys_user_idx").on(t.userId)],
+);
+
+/** Sem sessão = entrada. No cadastro, somente a sessão que iniciou a operação pode concluí-la. */
+export const challenges = sqliteTable(
+  "passkey_challenges",
+  {
+    id: text("id").primaryKey(),
+    challenge: text("challenge").notNull(),
+    sessionId: text("session_id").references(() => sessions.id, { onDelete: "cascade" }),
+    expiresAt: integer("expires_at").notNull(),
+  },
+  (t) => [index("passkey_expires_idx").on(t.expiresAt), index("passkey_session_idx").on(t.sessionId)],
+);
+
 export const INVITE_KINDS = ["invite", "reset"] as const;
 export type InviteKind = (typeof INVITE_KINDS)[number];
 
@@ -56,7 +83,8 @@ export const invites = sqliteTable(
   {
     id: text("id").primaryKey(),
     tokenHash: text("token_hash").notNull(),
-    /** Pessoa que vai definir a senha por este link. */
+    /** Convites pessoais podem levar diretamente a um grupo. */
+    groupId: text("group_id").references(() => groups.id),
     userId: text("user_id")
       .notNull()
       .references(() => users.id),
@@ -68,7 +96,7 @@ export const invites = sqliteTable(
     usedAt: integer("used_at"),
     createdAt: integer("created_at").notNull(),
   },
-  (t) => [uniqueIndex("invites_token_unique").on(t.tokenHash), index("invites_user_idx").on(t.userId)],
+  (t) => [uniqueIndex("invites_token_unique").on(t.tokenHash), index("invites_user_idx").on(t.userId), index("invites_group_idx").on(t.groupId)],
 );
 
 export const friendships = sqliteTable(
@@ -82,6 +110,9 @@ export const friendships = sqliteTable(
     userB: text("user_b")
       .notNull()
       .references(() => users.id),
+    /** Cada lado controla a própria lista, sem perder o vínculo do histórico. */
+    hiddenA: integer("hidden_a", { mode: "boolean" }).notNull().default(false),
+    hiddenB: integer("hidden_b", { mode: "boolean" }).notNull().default(false),
     createdAt: integer("created_at").notNull(),
   },
   (t) => [
@@ -98,6 +129,7 @@ export const groups = sqliteTable("groups", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   groupType: text("group_type", { enum: GROUP_TYPES }).notNull().default("other"),
+  closedAt: integer("closed_at"),
   simplifyByDefault: integer("simplify_by_default", { mode: "boolean" }).notNull().default(false),
   /** Divisão sugerida ao lançar despesa neste grupo (JSON de SplitInput). */
   defaultSplit: text("default_split"),
@@ -218,6 +250,7 @@ export const ACTIVITY_KINDS = [
   "comment_added",
   "group_created",
   "group_joined",
+  "group_closed",
   "reminder",
 ] as const;
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];

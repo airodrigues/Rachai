@@ -14,13 +14,22 @@ self.addEventListener("push", (event) => {
   const url = typeof nota.url === "string" && nota.url.startsWith("/") ? nota.url : "/atividade";
   // Sempre mostrar algo: iPhone e Chrome cancelam a assinatura de quem recebe push e fica calado.
   event.waitUntil(
-    self.registration.showNotification(titulo, {
-      body: typeof nota.body === "string" && nota.body ? nota.body : "Tem novidade nas suas contas.",
-      icon: "/pwa-192x192.png",
-      badge: "/badge-96x96.png",
-      tag: typeof nota.tag === "string" ? nota.tag : undefined,
-      data: { url },
-    }),
+    (async () => {
+      await self.registration.showNotification(titulo, {
+        body: typeof nota.body === "string" && nota.body ? nota.body : "Tem novidade nas suas contas.",
+        icon: "/pwa-192x192.png",
+        badge: "/badge-96x96.png",
+        tag: typeof nota.tag === "string" ? nota.tag : undefined,
+        renotify: Boolean(nota.tag),
+        data: { url },
+      });
+      const janelas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const j of janelas) {
+        if (new URL(j.url).origin === self.location.origin) {
+          j.postMessage({ tipo: "atualizar" });
+        }
+      }
+    })(),
   );
 });
 

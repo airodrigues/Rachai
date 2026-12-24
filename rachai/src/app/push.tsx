@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, mensagemDe } from "./api";
 import { InstallButton, useFaixaInstalar, useModoInstalar } from "./instalar";
+import { useRefreshLedger } from "./queries";
 import { t } from "./strings";
 import { useToast } from "./ui/bits";
 import { Button } from "./ui/Button";
@@ -140,6 +141,7 @@ export function usePush() {
  */
 export function usePushSync(userId: string) {
   const navigate = useNavigate();
+  const refresh = useRefreshLedger();
 
   useEffect(() => {
     let vivo = true;
@@ -158,11 +160,12 @@ export function usePushSync(userId: string) {
     if (!("serviceWorker" in navigator)) return;
     const ouvir = (e: MessageEvent) => {
       const d = e.data as { tipo?: string; url?: string } | null;
+      if (d?.tipo === "atualizar") void refresh();
       if (d?.tipo === "abrir" && typeof d.url === "string" && d.url.startsWith("/")) navigate(d.url);
     };
     navigator.serviceWorker.addEventListener("message", ouvir);
     return () => navigator.serviceWorker.removeEventListener("message", ouvir);
-  }, [navigate]);
+  }, [navigate, refresh]);
 }
 
 /** A seção "Notificações" da Conta. */

@@ -1,13 +1,80 @@
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import type { BalancesOverview, FriendDetail } from "../../shared/schemas";
+import { removeFriendSchema, type BalancesOverview, type FriendDetail } from "../../shared/schemas";
 import { requireUser } from "../auth/middleware";
-import { friendships, groups, users } from "../db/schema";
-import { fail, type AppEnv } from "../lib/http";
+import { friendships, groupMembers, groups, invites, users } from "../db/schema";
+import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
+import { now } from "../lib/ids";
 import { pairBalances, peopleByIds, toMoney } from "../lib/ledger";
-import { areFriends, friendOf, toPerson } from "../lib/people";
+import { friendOf, friendVisibility, orderedPair, toPerson } from "../lib/people";
 
 export const balanceRoutes = new Hono<AppEnv>();
+
+function friendshipOf(me: string, other: string) {
+  const pair = orderedPair(me, other);
+  return and(eq(friendships.userA, pair.userA), eq(friendships.userB, pair.userB));
+}
+
+// Só permite retirar, junto com o contato, um convidado que eu mesmo
+// adicionei e que ainda não apareceu nas despesas ou na divisão padrão.
+function removableGroups(c: Ctx, other: string) {
+  const me = c.var.user.id;
+  const db = c.var.db;
+  const mine = db.select({ id: groupMembers.groupId }).from(groupMembers).where(eq(groupMembers.userId, me));
+  return db.select({ id: groups.id, name: groups.name }).from(groups)
+    .innerJoin(groupMembers, eq(groupMembers.groupId, groups.id))
+    .innerJoin(users, eq(users.id, groupMembers.userId))
+    .where(and(
+      eq(users.id, other), eq(users.createdBy, me), ne(users.registrationStatus, "confirmed"),
+      eq(groupMembers.addedBy, me), inArray(groups.id, mine), isNull(groups.deletedAt),
+      sql`instr(coalesce(${groups.defaultSplit}, ''), ${other}) = 0`,
+      sql`not exists (select 1 from shares s join expenses e on e.id = s.expense_id
+        where s.user_id = ${other} and e.group_id = ${groups.id})`,
+    ));
+}
+
+balanceRoutes.delete("/friends/:id", requireUser, async (c) => {
+  const db = c.var.db;
+  const me = c.var.user.id;
+  const id = c.req.param("id");
+  const where = friendshipOf(me, id);
+  const [friend] = await db.select({ id: friendships.id }).from(friendships).where(where).limit(1);
+  if (!friend || id === me) fail("not_found", "Amigo não encontrado.");
+  const { groupIds } = c.req.header("content-type") ? await readBody(c, removeFriendSchema) : { groupIds: [] };
+  // Duas pendências em sentidos opostos podem ter saldo total zero.
+  if ((await pairBalances(db, me)).some((p) => p.otherId === id && p.amountMinor !== 0)) {
+    fail("conflict", "Há acertos pendentes entre vocês. Confira os saldos antes de remover.");
+  }
+  const t = now();
+  if (groupIds.length) {
+    const allowed = new Set((await removableGroups(c, id)).map((g) => g.id));
+    if (groupIds.some((gid) => !allowed.has(gid))) {
+      fail("conflict", "A participação nos grupos mudou. Atualize a página e confira os participantes.");
+    }
+  }
+  await db.batch([
+    db.update(friendships).set(friendVisibility(me, id, true)).where(where),
+    db.update(invites).set({ usedAt: t }).where(and(eq(invites.userId, id), eq(invites.createdBy, me), isNull(invites.usedAt))),
+    db.update(users).set({ registrationStatus: "dummy", updatedAt: t })
+      .where(and(eq(users.id, id), eq(users.createdBy, me), eq(users.registrationStatus, "invited"),
+        sql`not exists (select 1 from invites where user_id = ${id} and used_at is null)`)),
+    ...(groupIds.length ? [
+      db.delete(groupMembers).where(and(eq(groupMembers.userId, id), inArray(groupMembers.groupId, groupIds),
+        sql`${groupMembers.groupId} in (select id from (${removableGroups(c, id)}))`)),
+      db.update(groups).set({ updatedAt: t }).where(inArray(groups.id, groupIds)),
+    ] : []),
+  ]);
+  return c.json({ ok: true });
+});
+
+balanceRoutes.post("/friends/:id/restore", requireUser, async (c) => {
+  const me = c.var.user.id;
+  const id = c.req.param("id");
+  const updated = await c.var.db.update(friendships).set(friendVisibility(me, id, false))
+    .where(friendshipOf(me, id)).returning({ id: friendships.id });
+  if (!updated.length) fail("not_found", "Amigo não encontrado.");
+  return c.json({ ok: true });
+});
 
 function add(map: Map<string, number>, currency: string, amount: number) {
   map.set(currency, (map.get(currency) ?? 0) + amount);
@@ -60,7 +127,8 @@ balanceRoutes.get("/friends/:id", requireUser, async (c) => {
   const id = c.req.param("id");
   const pairs = (await pairBalances(db, me)).filter((p) => p.otherId === id);
   const person = (await db.select().from(users).where(eq(users.id, id)).limit(1))[0];
-  if (!person || id === me || (pairs.length === 0 && !(await areFriends(db, me, id)))) {
+  const [friend] = await db.select().from(friendships).where(friendshipOf(me, id)).limit(1);
+  if (!person || id === me || (pairs.length === 0 && !friend)) {
     fail("not_found", "Pessoa não encontrada.");
   }
 
@@ -83,6 +151,8 @@ balanceRoutes.get("/friends/:id", requireUser, async (c) => {
 
   const body: FriendDetail = {
     person: toPerson(person),
+    removed: friend ? (me === friend.userA ? friend.hiddenA : friend.hiddenB) : false,
+    removableGroups: person.createdBy === me && person.registrationStatus !== "confirmed" ? await removableGroups(c, id) : [],
     balances: toMoney(total),
     contexts: [...byContext]
       .map(([key, m]) => ({

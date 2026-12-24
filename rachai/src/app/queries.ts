@@ -1,6 +1,8 @@
+import type { AvatarMap } from "../shared/avatars";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   ActivityFeed,
+  ActivityItem,
   BalancesOverview,
   CommentDto,
   GroupInviteInfo,
@@ -15,6 +17,8 @@ import type {
   InviteLink,
   Me,
   PaymentInput,
+  PersonalInvite,
+  PersonalInviteInput,
   Person,
 } from "../shared/schemas";
 import type { CreateLiveInput, LiveState } from "../shared/live";
@@ -23,6 +27,7 @@ import { api, ApiError } from "./api";
 
 export const chaves = {
   me: ["me"] as const,
+  avatars: (id: string) => ["avatars", id] as const,
   setup: ["setup"] as const,
   people: ["people"] as const,
   invite: (token: string) => ["invite", token] as const,
@@ -34,10 +39,10 @@ export const chaves = {
   expense: (id: string) => ["expense", id] as const,
 };
 
-export type ExpenseFilter = { groupId?: string; friendId?: string; deleted?: boolean };
+export type ExpenseFilter = { date?: string; groupId?: string; friendId?: string; deleted?: boolean };
 
 /** Tudo que depende de despesas, grupos ou pessoas. Qualquer escrita invalida o conjunto. */
-const LIVRO = new Set(["balances", "friend", "groups", "group", "expenses", "expense", "people", "activity"]);
+const LIVRO = new Set(["balances", "friend", "groups", "group", "expenses", "expense", "people", "activity", "avatars"]);
 
 export function useRefreshLedger() {
   const qc = useQueryClient();
@@ -51,7 +56,13 @@ export function useMe() {
     queryKey: chaves.me,
     queryFn: async (): Promise<Me | null> => {
       try {
-        return (await api<{ user: Me }>("/me")).user;
+        const user = (await api<{ user: Me }>("/me")).user;
+        const previous = qc.getQueryData<Me | null>(chaves.me);
+        if (previous && (previous.id !== user.id || previous.isOwner !== user.isOwner)) {
+          qc.removeQueries({ predicate: q => q.queryKey[0] !== "me" && q.queryKey[0] !== "setup" });
+          await import("./offline").then(m => m.limparCacheLeitura());
+        }
+        return user;
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
           // sessão acabou (venceu, ou a senha foi trocada): o que estava guardado no aparelho
@@ -80,7 +91,7 @@ export function useSetupStatus() {
 }
 
 /** Depois de entrar ou sair, tudo que estava em cache é de outra sessão. */
-function useSessionChange() {
+export function useSessionChange() {
   const qc = useQueryClient();
   return (user: Me | null) => {
     // `me` é atualizado no lugar (a tela que o observa continua montada); o resto é descartado
@@ -130,7 +141,7 @@ export function useUpdateMe() {
 export function useChangePassword() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { current?: string; next: string }) => api<{ ok: true }>("/me/password", { body }),
+    mutationFn: (body: { current?: string; next: string; pin?: boolean }) => api<{ ok: true }>("/me/password", { body }),
     // quem acabou de criar a primeira senha passa a "ter senha" sem recarregar
     onSuccess: () => qc.setQueryData(chaves.me, (me: Me | null | undefined) => (me ? { ...me, hasPassword: true } : me)),
   });
@@ -158,8 +169,26 @@ export function useAddPerson() {
 export function useInvitePerson() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (personId: string) => api<InviteLink>(`/people/${personId}/invite`, { method: "POST" }),
+    mutationFn: ({ id, recovery }: { id: string; recovery: boolean }) =>
+      api<InviteLink>(`/people/${id}/${recovery ? "recovery" : "invite"}`, { method: "POST" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: chaves.people }),
+  });
+}
+
+export function usePersonalInvite(groupId: string) {
+  const refresh = useRefreshLedger();
+  return useMutation({
+    mutationFn: (body: PersonalInviteInput) => api<PersonalInvite>(`/groups/${groupId}/personal-invites`, { body }),
+    onSettled: refresh,
+    gcTime: 0,
+  });
+}
+
+export function useCancelPersonalInvite(groupId: string) {
+  const refresh = useRefreshLedger();
+  return useMutation({
+    mutationFn: (id: string) => api<unknown>(`/groups/${groupId}/personal-invites/${id}`, { method: "DELETE" }),
+    onSettled: refresh,
   });
 }
 
@@ -168,14 +197,15 @@ export function useInviteInfo(token: string) {
     queryKey: chaves.invite(token),
     queryFn: () => api<InviteInfo>(`/invites/${token}`),
     retry: false,
-    staleTime: Infinity,
+    gcTime: 0,
+    staleTime: 0,
   });
 }
 
 export function useAcceptInvite(token: string) {
   const changed = useSessionChange();
   return useMutation({
-    mutationFn: (body: { password?: string }) => api<{ user: Me }>(`/invites/${token}/accept`, { body }),
+    mutationFn: (body: { password?: string }) => api<{ user: Me; groupId: string | null }>(`/invites/${token}/accept`, { body }),
     onSuccess: (res) => changed(res.user),
   });
 }
@@ -190,12 +220,23 @@ export function useFriend(id: string) {
   return useQuery({ queryKey: chaves.friend(id), queryFn: () => api<FriendDetail>(`/friends/${id}`), retry: false });
 }
 
+export function useFriendListAction(id: string) {
+  const refresh = useRefreshLedger();
+  return useMutation({
+    mutationFn: (action: { type: "remove"; groupIds: string[] } | { type: "restore" }) =>
+      action.type === "restore"
+        ? api<{ ok: true }>(`/friends/${id}/restore`, { method: "POST" })
+        : api<{ ok: true }>(`/friends/${id}`, { method: "DELETE", body: { groupIds: action.groupIds } }),
+    onSuccess: refresh,
+  });
+}
+
 /* ---------- Grupos ---------- */
 
 export function useGroups() {
   return useQuery({
     queryKey: chaves.groups,
-    queryFn: () => api<{ groups: GroupSummary[]; deleted: GroupSummary[] }>("/groups"),
+    queryFn: () => api<{ groups: GroupSummary[]; deleted: GroupSummary[]; observing: GroupSummary[] }>("/groups"),
   });
 }
 
@@ -267,6 +308,7 @@ export function useExpenses(filtro: ExpenseFilter, ativo = true) {
   const params = new URLSearchParams();
   if (filtro.groupId) params.set("groupId", filtro.groupId);
   if (filtro.friendId) params.set("friendId", filtro.friendId);
+  if (filtro.date) params.set("date", filtro.date);
   if (filtro.deleted) params.set("deleted", "1");
   const qs = params.toString();
   return useQuery({
@@ -276,7 +318,7 @@ export function useExpenses(filtro: ExpenseFilter, ativo = true) {
   });
 }
 
-type ExpenseReply = { expense: ExpenseDto; people: Person[] };
+type ExpenseReply = { observer?: boolean; expense: ExpenseDto; people: Person[] };
 
 export function useExpense(id: string | undefined) {
   return useQuery({
@@ -350,11 +392,42 @@ export function useActivity() {
   });
 }
 
+export type ActivityReadFilter = { id?: string; expenseId?: string; groupId?: string };
+
 export function useMarkActivityRead() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => api<{ ok: true }>("/activity/read", { method: "POST" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["activity"] }),
+    mutationFn: (filtro?: ActivityReadFilter) =>
+      api<{ ok: true }>("/activity/read", { method: "POST", ...(filtro ? { body: filtro } : {}) }),
+    onMutate: async (filtro) => {
+      await qc.cancelQueries({ queryKey: ["activity"] });
+      const prev = qc.getQueryData<ActivityFeed>(["activity"]);
+      if (prev) {
+        const matches = (item: ActivityItem) => {
+          if (item.read) return false;
+          if (!filtro) return true;
+          if (filtro.id) return item.id === filtro.id;
+          if (filtro.expenseId) return item.expenseId === filtro.expenseId;
+          if (filtro.groupId) return item.groupId === filtro.groupId && !item.expenseId;
+          return true;
+        };
+        let dec = 0;
+        const items = prev.items.map((item) => {
+          if (!matches(item)) return item;
+          dec++;
+          return { ...item, read: true };
+        });
+        qc.setQueryData<ActivityFeed>(["activity"], {
+          items,
+          unread: Math.max(0, prev.unread - dec),
+        });
+      }
+      return { prev };
+    },
+    onError: (_err, _filtro, ctx) => {
+      if (ctx?.prev) qc.setQueryData(["activity"], ctx.prev);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["activity"] }),
   });
 }
 
@@ -441,8 +514,8 @@ export function useCloseLive(id: string) {
 
 /* ---------- Extras ---------- */
 
-export function useGroupTotals(groupId: string) {
-  return useQuery({ queryKey: ["group", groupId, "totals"], queryFn: () => api<GroupTotals>(`/groups/${groupId}/totals`) });
+export function useGroupTotals(groupId: string, enabled = true) {
+  return useQuery({ enabled, queryKey: ["group", groupId, "totals"], queryFn: () => api<GroupTotals>(`/groups/${groupId}/totals`) });
 }
 
 export function useReceiptAction(expenseId: string) {
@@ -497,6 +570,54 @@ export function useScanReceipt() {
         throw new ApiError(res.status, (data?.error as never) ?? "internal", data?.message ?? "Algo deu errado. Tente de novo.");
       }
       return data.suggestion;
+    },
+  });
+}
+
+export function useAvatars(id: string) {
+  return useQuery({
+    queryKey: chaves.avatars(id),
+    queryFn: () => api<AvatarMap>("/avatars"),
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
+    retry: 1,
+  });
+}
+
+export function useSaveAvatar(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (selection: Blob | string | null) => api<{ key: string | null }>("/avatars", {
+      method: "PUT", body: selection instanceof Blob ? selection : { key: selection },
+    }),
+    onSuccess: async ({ key }) => {
+      await qc.cancelQueries({ queryKey: chaves.avatars(id) });
+      qc.setQueryData<AvatarMap>(chaves.avatars(id), old => {
+        const next = { ...old };
+        if (key) next[id] = key;
+        else delete next[id];
+        return next;
+      });
+    },
+  });
+}
+
+export function useResetTestData(userId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<{ ok: true }>("/admin/reset-test-data", { body: { confirm: "LIMPAR" } }),
+    onSuccess: async () => {
+      const { limparDadosLocais } = await import("./offline");
+      await limparDadosLocais();
+      const manter = new Set(["me", "setup", "passkeys", "pix"]);
+      qc.removeQueries({ predicate: (q) => !manter.has(String(q.queryKey[0])) });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: chaves.avatars(userId) }),
+        qc.invalidateQueries({ queryKey: chaves.groups }),
+        qc.invalidateQueries({ queryKey: chaves.balances }),
+        qc.invalidateQueries({ queryKey: chaves.people }),
+        qc.invalidateQueries({ queryKey: ["activity"] }),
+      ]);
     },
   });
 }

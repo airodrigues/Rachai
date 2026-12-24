@@ -1,4 +1,4 @@
-import { ArrowLeft, BellRing, Copy, Download, HandCoins, MessageCircle, Plus, Radio, ReceiptText } from "lucide-react";
+import { ArrowLeft, BellRing, Copy, Download, HandCoins, MessageCircle, Plus, Radio, ReceiptText, UserMinus, UserPlus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { whatsappLink } from "../../shared/invite-text";
@@ -9,11 +9,12 @@ import { reminderText } from "../../shared/whatsapp";
 import { mensagemDe } from "../api";
 import { copiarTexto } from "../copiar";
 import { hojeISO, primeiroNome, textoSaldo } from "../format";
-import { useExpenses, useFriend, useInvitePerson, useRemind, useSettleAll, useUpdatePerson } from "../queries";
+import { useExpenses, useFriend, useFriendListAction, useInvitePerson, useRemind, useSettleAll, useUpdatePerson } from "../queries";
 import { t } from "../strings";
 import { Avatar, EmptyState, Loading, useToast } from "../ui/bits";
 import { Button, classeBotao, IconButton } from "../ui/Button";
 import { Field, PhoneField } from "../ui/Field";
+import { InviteQr } from "../ui/InviteQr";
 import { ExpenseRows, Saldos } from "../ui/ledger";
 import { SettleSheet, type AcertoSugerido } from "../ui/SettleSheet";
 import { Sheet } from "../ui/Sheet";
@@ -42,6 +43,9 @@ export function FriendPage({ me }: { me: Me }) {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const friend = useFriend(id);
+  const listAction = useFriendListAction(id);
+  const [removing, setRemoving] = useState(false);
+  const [selectedGroups, setSelectedGroups] = useState<string[]>([]);
   const expenses = useExpenses({ friendId: id });
   const invite = useInvitePerson();
   const settleAll = useSettleAll();
@@ -60,13 +64,13 @@ export function FriendPage({ me }: { me: Me }) {
     );
   }
 
-  const { person, balances, contexts } = friend.data;
+  const { person, balances, contexts, removed, removableGroups = [] } = friend.data;
   const sugestao = sugestaoDeAcerto(me.id, person.id, contexts);
   const saldosAbertos = contexts.reduce((n, ctx) => n + ctx.balances.length, 0);
   const aReceber = balances.filter((m) => m.amountMinor > 0);
 
   function convidar() {
-    invite.mutate(person.id, {
+    invite.mutate({ id: person.id, recovery: person.registrationStatus === "confirmed" }, {
       onSuccess: setConvite,
       onError: (err) => avisar(mensagemDe(err), { erro: true }),
     });
@@ -83,6 +87,19 @@ export function FriendPage({ me }: { me: Me }) {
         <IconButton rotulo={t.amigo.voltar} onClick={() => navigate("/amigos")}>
           <ArrowLeft aria-hidden="true" />
         </IconButton>
+        <span className="topo-interno__titulo" />
+        {removed ? (
+          <Button variante="quieto" icone={<UserPlus />} ocupado={listAction.isPending}
+            onClick={() => listAction.mutate({ type: "restore" }, {
+              onSuccess: () => avisar("Amigo adicionado de volta."),
+              onError: (error) => avisar(mensagemDe(error), { erro: true }),
+            })}>Adicionar de volta</Button>
+        ) : (
+          <Button variante="quieto" style={{ color: "var(--pagar)" }} icone={<UserMinus />}
+            onClick={() => { setSelectedGroups([]); listAction.reset(); setRemoving(true); }}>
+            Remover amigo
+          </Button>
+        )}
       </div>
 
       <div className="perfil">
@@ -96,7 +113,58 @@ export function FriendPage({ me }: { me: Me }) {
         </div>
       </div>
 
-      <div className="pagina__bloco linha-acoes">
+      <Sheet aberta={removing} aoFechar={() => setRemoving(false)} titulo="Remover amigo?">
+        <div className="pilha pilha--folgada">
+          <div className="remocao-pessoa">
+            <Avatar nome={person.name} id={person.id} />
+            <div><strong>{person.name}</strong>
+              {person.phone && <p className="texto-2 pequeno">{formatPhone(person.phone)}</p>}
+            </div>
+          </div>
+          {saldosAbertos > 0 ? (
+            <>
+              <p>Vocês ainda têm acertos pendentes. Confira cada saldo antes de remover essa pessoa.</p>
+              {contexts.map((ctx) => (
+                <div key={ctx.groupId ?? "fora"}>
+                  <strong>{ctx.groupName ?? t.saldo.foraDeGrupo}</strong>
+                  <Saldos valores={ctx.balances} texto={textoSaldo} />
+                </div>
+              ))}
+              <Button largo onClick={() => setRemoving(false)}>Voltar</Button>
+            </>
+          ) : (
+            <>
+              <p>Essa pessoa sairá da sua lista de amigos. Os links de acesso que você enviou e que ainda não foram usados serão cancelados.</p>
+              {removableGroups.length > 0 && (
+                <fieldset className="remocao-grupos">
+                  <legend>Remover também destes grupos?</legend>
+                  {removableGroups.map((g) => (
+                    <label key={g.id}>
+                      <input type="checkbox" checked={selectedGroups.includes(g.id)}
+                        onChange={(event) => setSelectedGroups(event.target.checked
+                          ? [...selectedGroups, g.id] : selectedGroups.filter((gid) => gid !== g.id))} />
+                      {g.name}
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+              <p className="texto-2 pequeno">A conta, as despesas e o histórico de acertos serão mantidos.</p>
+              {listAction.isError && <p className="aviso" role="alert">{mensagemDe(listAction.error)}</p>}
+              <div className="pilha">
+                <Button largo variante="perigo" ocupado={listAction.isPending} onClick={() =>
+                  listAction.mutate({ type: "remove", groupIds: selectedGroups }, { onSuccess: () => {
+                    avisar(`${primeiroNome(person.name)} saiu da sua lista de amigos.`);
+                    navigate("/amigos", { replace: true });
+                  } })
+                }>{selectedGroups.length ? "Confirmar remoção" : "Remover da minha lista"}</Button>
+                <Button largo variante="quieto" disabled={listAction.isPending} onClick={() => setRemoving(false)}>Cancelar</Button>
+              </div>
+            </>
+          )}
+        </div>
+      </Sheet>
+
+      {(!removed || saldosAbertos > 0) && <div className="pagina__bloco linha-acoes">
         <Link className={classeBotao()} to={`/despesas/nova?amigo=${person.id}`}>
           <span className="botao__icone" aria-hidden="true">
             <Plus />
@@ -156,7 +224,7 @@ export function FriendPage({ me }: { me: Me }) {
             {t.amigos.novaSenha}
           </Button>
         )}
-      </div>
+      </div>}
 
       {contexts.length > 1 && (
         <>
@@ -245,6 +313,7 @@ export function FriendPage({ me }: { me: Me }) {
                 </span>
                 {t.amigos.abrirWhatsapp}
               </a>
+              <InviteQr key={convite.url} url={convite.url} />
               <Button variante="quieto" largo icone={<Copy />} onClick={() => copiar(convite.url)}>
                 {t.amigos.copiarLink}
               </Button>

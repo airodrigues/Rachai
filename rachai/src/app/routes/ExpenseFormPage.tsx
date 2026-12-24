@@ -36,7 +36,7 @@ export function ExpenseFormPage({ me }: { me: Me }) {
       // versão nova (depois de um conflito) remonta o formulário com os dados recarregados
       key={expense ? `${expense.id}-${expense.version}` : "nova"}
       me={me}
-      groups={groups.data!.groups}
+      groups={[...groups.data!.groups, ...(groups.data!.observing ?? []).filter(g => !g.deletedAt)]}
       friends={people.data!}
       extraPeople={id ? existing.data!.people : []}
       expense={expense}
@@ -471,7 +471,7 @@ function ExpenseForm({
             <>
               <div className="secao">
                 <SelectField rotulo={t.despesa.quemPagou} value={ids.includes(payer) || payer === "multi" ? payer : ""} onChange={(e) => setPayer(e.target.value)}>
-                  {!ids.includes(payer) && payer !== "multi" && <option value="" />}
+                  {!ids.includes(payer) && payer !== "multi" && <option value="">Escolha quem pagou</option>}
                   {participantes.map((p) => (
                     <option key={p.id} value={p.id}>
                       {nome(p)}

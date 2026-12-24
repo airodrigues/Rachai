@@ -26,11 +26,14 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveSplit"] }],
   "vars": {
+    // Acesso temporário do administrador a grupos dos quais não participa.
+    "ADMIN_GROUP_ACCESS": "enabled",
+    "PASSKEY_ORIGIN": "https://rachai.maonarodaweb.com.br",
     // Custo da senha. No plano gratuito do Workers cada requisição tem 10 ms de CPU, e 100 mil
     // iterações levam perto de 17 ms num computador rápido: o login estouraria o limite.
     // 20 mil cabem (cerca de 3,5 ms, e a troca de senha faz duas contas). No plano pago, suba
     // para 100000, que é o teto do runtime; as senhas antigas são regravadas no próximo login.
-    "PBKDF2_ITERS": "20000",
+    "PBKDF2_ITERS": "100000",
     // Modelo de visão que lê os recibos. Trocar aqui se outro ler melhor os seus cupons.
     "RECEIPT_MODEL": "@cf/qwen/qwen3.8-27b",
     // Notificações (Web Push). O endereço identifica quem envia para Google, Apple e Mozilla;

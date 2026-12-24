@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rachaí · Prévia de viagem</title>
+<link rel="stylesheet" href="estilo.css">
+<script defer src="viagem.js"></script>
+</head>
+<body>
+<header><div class="wrap top">
+<button class="brand" onclick="page('Grupos')"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 32V13A10 10 0 0 1 14 3H31L4 35Z" fill="#ff654e"/><path d="M12 36L32 12Q38 20 28 25L37 36Z" fill="#8166f8"/></svg>Rachaí</button>
+<nav aria-label="Principal"></nav>
+<button id="theme" class="round" onclick="theme(!dark)"></button>
+<button id="profile" aria-label="Minha conta e chave Pix" onclick="account()"></button>
+</div></header>
+<main class="wrap" id="screen"></main>
+<footer class="wrap">Prévia interativa com dados fictícios · Nenhuma mensagem será enviada <button onclick="location.reload()">Reiniciar</button></footer>
+<dialog aria-labelledby="title"><div id="content"></div></dialog>
+<div id="notice" role="status"></div>
+</body>
+</html>

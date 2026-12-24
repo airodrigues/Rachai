@@ -22,7 +22,7 @@ export async function copiarTexto(texto: string): Promise<boolean> {
     campo.style.top = "0";
     campo.style.opacity = "0";
     // dentro da folha modal aberta, se houver: fora dela o campo não recebe foco
-    const dono = document.querySelector("dialog[open]") ?? document.body;
+    const dono = document.activeElement?.closest("dialog[open]") ?? document.querySelector("dialog[open]") ?? document.body;
     dono.appendChild(campo);
     campo.focus();
     campo.select();

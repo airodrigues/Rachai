@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rachaí · Três ideias para o celular</title>
+<style>
+@font-face{font-family:DM;src:url(dm-sans.woff2)}
+*{box-sizing:border-box}body{--paper:#f1f1f5;--ink:#20202d;--sub:#616274;--box:#fff;--line:#dedee7;font:15px DM,system-ui,sans-serif;margin:0;background:var(--paper);color:var(--ink)}
+body.night{--paper:#121218;--ink:#f8f8ff;--sub:#bebdcd;--box:#272830;--line:#393944;color-scheme:dark}
+main{max-width:1280px;margin:auto;padding:0 22px 18px}
+header,.controls,.brand,.segment,.line,footer{display:flex;align-items:center}
+header,footer,.line{justify-content:space-between}
+header{padding:17px 0;gap:14px}
+.brand{font-size:25px;font-weight:900;letter-spacing:-1.4px;gap:7px}
+.brand small{letter-spacing:-.25px;font-size:15px;color:var(--sub);font-weight:550;margin-left:10px;padding-left:16px;border-left:1px solid var(--line)}
+.controls{gap:12px}
+button,a{color:inherit;text-decoration:none;font:inherit;font-weight:650;background:none;border:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0}
+button:focus-visible,a:focus-visible{outline:3px solid #9275fe}
+.segment{background:var(--box);padding:4px;border-radius:25px;gap:2px;border:1px solid var(--line)}
+.segment button{font-size:13px;border-radius:25px;padding:0 14px;min-height:34px}
+button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,2vw,32px)}
+.line{gap:8px;height:46px;padding:0 3px}
+h2{font-size:17px;font-weight:750;letter-spacing:-.6px;margin:0}
+.line a,.controls a,footer{font-size:13px;color:var(--sub)}
+.line a,.controls a{min-height:42px}
+.line a:hover,footer a:hover{text-decoration:underline}
+iframe{border:0;display:block;width:100%;height:clamp(690px,calc(100dvh - 190px),835px);border-radius:32px;box-shadow:0 0 0 1px var(--line),0 9px 24px #1011260b;background:var(--box)}
+#variants{display:none}
+footer{padding:17px 3px 0;gap:18px}
+@media(min-width:1020px) and (max-height:879px){
+ header{padding:8px 0}
+ .line{height:39px}
+ iframe{height:max(555px,calc(100dvh - 115px))}
+}
+.focus{overflow:hidden}
+.focus article.active{display:block;position:fixed;inset:0;z-index:4;background:var(--paper);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.focus .active .line{max-width:520px;padding:0 14px;margin:auto}
+.focus .active iframe{height:calc(100dvh - 46px - env(safe-area-inset-bottom) - env(safe-area-inset-top));border-radius:0;min-height:0}
+.focus .line{height:46px}
+@media(max-width:1019px){
+ main{max-width:500px;padding:0 12px}
+ #variants{display:flex;justify-content:space-evenly}
+ #variants button{flex:1;min-height:40px;padding:0 3px}
+ #grid{display:block}article:not(.active){display:none}
+ .brand small{display:none}
+ header{padding:9px 0;gap:5px}
+ .controls{gap:6px}
+ .segment button{padding:0 10px}
+ iframe{height:calc(100dvh - 166px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:360px;border-radius:21px}
+ footer{padding:14px 0;font-size:12px}
+ .brand{font-size:22px}
+ .brand svg{width:24px}
+ body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><svg width="30" height="30" viewBox="0 0 40 40" aria-hidden="true"><path d="M4 32V13A10 10 0 0 1 14 3H31L4 35Z" fill="#ff654e"/><path d="M12 36L32 12Q38 20 28 25L37 36Z" fill="#8166f8"/></svg>Rachaí<small>Versões para celular</small></div>
+<div class="controls">
+<div class="segment" id="modes">
+<button onclick="theme(false)" aria-pressed="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Claro</button>
+<button onclick="theme(true)" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/></svg>Escuro</button>
+</div>
+</div>
+</header>
+<div class="segment" id="variants"></div>
+<div id="grid"></div>
+<footer><span>Dados fictícios · Cada versão funciona de forma independente.</span><a href="../index.html">Original ↗</a></footer>
+</main>
+<script>
+const labels=["Postal","Turma","Pulso"];
+const target=document.getElementById('grid');
+const modes=document.querySelectorAll('#modes button');
+const variants=document.getElementById('variants');
+let night=new URLSearchParams(location.search).get("tema")==="escuro";
+function url(i){return `app.html?v=${i+1}&tema=${night?'escuro':'claro'}`}
+function choose(i){
+ [...target.children].forEach((el,j)=>el.classList.toggle('active',j===i));
+ [...variants.children].forEach((el,j)=>el.setAttribute('aria-pressed',i===j));
+}
+function expand(event,i){
+ event.preventDefault();
+ choose(i);
+ const open=document.body.classList.toggle('focus');
+ event.currentTarget.textContent=open?"← Comparar":"Tela cheia ↗";
+}
+window.addEventListener("keydown",e=>{
+ if(e.key==="Escape"&&document.body.classList.contains('focus'))target.querySelector('.active a').click();
+});
+function theme(dark){
+ night=dark;
+ document.body.classList.toggle('night',night);
+ modes.forEach((b,i)=>b.setAttribute('aria-pressed',night===Boolean(i)));
+ document.querySelectorAll("iframe").forEach((el,i)=>{
+  el.contentWindow.postMessage({rachaiTheme:night},"*");
+  el.parentElement.querySelector("a").href=url(i);
+ });
+}
+labels.forEach((name,i)=>{
+ variants.insertAdjacentHTML("beforeend",`<button onclick="choose(${i})">${name}</button>`);
+ target.insertAdjacentHTML("beforeend",`<article><div class="line"><h2>${i+1}. ${name}</h2><a href="${url(i)}" onclick="expand(event,${i})">Tela cheia ↗</a></div><iframe title="Rachaí · ${name}" src="${url(i)}"></iframe></article>`);
+});
+window.addEventListener("message",e=>{
+ if(![...document.querySelectorAll("iframe")].some(x=>x.contentWindow===e.source))return;
+ if(typeof e.data?.toggleRachai==="boolean")theme(e.data.toggleRachai);
+ if(e.data?.ready)theme(night);
+});
+choose(0);theme(night);
+</script>
+</body>
+</html>

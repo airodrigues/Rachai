@@ -9,12 +9,12 @@ import { requireUser } from "../auth/middleware";
 import { expenses, groups, shares, users } from "../db/schema";
 import { recordActivity } from "../lib/activity";
 import { pushCtx } from "../lib/push";
-import { fail, type AppEnv, type Ctx } from "../lib/http";
+import { canAdminGroups, fail, type AppEnv, type Ctx } from "../lib/http";
 import { newId, now } from "../lib/ids";
 import { expensesWithShares, isMember, memberIds, peopleByIds } from "../lib/ledger";
 import { areFriends } from "../lib/people";
 import { readReceipt } from "../lib/receipt-reader";
-import { loadVisible } from "./expenses";
+import { loadVisible, visiblePayment } from "./expenses";
 
 export const extraRoutes = new Hono<AppEnv>();
 
@@ -39,7 +39,7 @@ function csvResponse(c: Ctx, name: string, rows: (string | number)[][]) {
 async function memberGroup(c: Ctx) {
   const id = c.req.param("id") ?? "";
   const g = (await c.var.db.select().from(groups).where(eq(groups.id, id)).limit(1))[0];
-  if (!g || !(await isMember(c.var.db, id, c.var.user.id))) fail("not_found", "Grupo não encontrado.");
+  if (!g || (!canAdminGroups(c) && !(await isMember(c.var.db, id, c.var.user.id)))) fail("not_found", "Grupo não encontrado.");
   return g;
 }
 
@@ -51,7 +51,7 @@ extraRoutes.get("/groups/:id/export.csv", requireUser, async (c) => {
   const rows = await db
     .select()
     .from(expenses)
-    .where(and(eq(expenses.groupId, g.id), isNull(expenses.deletedAt)))
+    .where(and(eq(expenses.groupId, g.id), isNull(expenses.deletedAt), visiblePayment(c)))
     .orderBy(asc(expenses.date), asc(expenses.createdAt));
   const list = await expensesWithShares(db, rows);
   const ids = new Set(await memberIds(db, g.id));
@@ -75,7 +75,7 @@ extraRoutes.get("/groups/:id/export.csv", requireUser, async (c) => {
     ]);
   }
   for (const [currency, byPerson] of saldo) {
-    table.push(["", "Saldo", "", currency, "", ...people.map((p) => decimal(byPerson.get(p.id) ?? 0, currency))]);
+    table.push(["", c.var.user.isOwner ? "Saldo" : "Saldo dos lançamentos visíveis", "", currency, "", ...people.map((p) => decimal(byPerson.get(p.id) ?? 0, currency))]);
   }
   return csvResponse(c, g.name, table);
 });
@@ -128,11 +128,26 @@ extraRoutes.get("/groups/:id/totals", requireUser, async (c) => {
   const list = await expensesWithShares(db, rows);
   const names = new Map((await peopleByIds(db, list.flatMap((e) => e.shares.map((s) => s.userId)))).map((p) => [p.id, p.name]));
 
-  type Acc = { total: number; cat: Map<string, number>; month: Map<string, number>; person: Map<string, { paid: number; owed: number }> };
+  type Acc = {
+    total: number;
+    day: Map<string, number>;
+    cat: Map<string, number>;
+    month: Map<string, number>;
+    person: Map<string, { paid: number; owed: number }>;
+    dayPerson: Map<string, number>;
+  };
   const byCurrency = new Map<string, Acc>();
   for (const e of list) {
-    const acc = byCurrency.get(e.currencyCode) ?? { total: 0, cat: new Map(), month: new Map(), person: new Map() };
+    const acc = byCurrency.get(e.currencyCode) ?? {
+      total: 0,
+      day: new Map(),
+      cat: new Map(),
+      month: new Map(),
+      person: new Map(),
+      dayPerson: new Map(),
+    };
     acc.total += e.costMinor;
+    acc.day.set(e.date, (acc.day.get(e.date) ?? 0) + e.costMinor);
     acc.cat.set(e.categoryId, (acc.cat.get(e.categoryId) ?? 0) + e.costMinor);
     const month = e.date.slice(0, 7);
     acc.month.set(month, (acc.month.get(month) ?? 0) + e.costMinor);
@@ -141,6 +156,10 @@ extraRoutes.get("/groups/:id/totals", requireUser, async (c) => {
       p.paid += s.paidMinor;
       p.owed += s.owedMinor;
       acc.person.set(s.userId, p);
+      if (s.paidMinor > 0) {
+        const dpKey = `${e.date}|${s.userId}`;
+        acc.dayPerson.set(dpKey, (acc.dayPerson.get(dpKey) ?? 0) + s.paidMinor);
+      }
     }
     byCurrency.set(e.currencyCode, acc);
   }
@@ -152,10 +171,17 @@ extraRoutes.get("/groups/:id/totals", requireUser, async (c) => {
         currency,
         totalMinor: acc.total,
         byCategory: [...acc.cat].map(([categoryId, amountMinor]) => ({ categoryId, amountMinor })).sort((a, b) => b.amountMinor - a.amountMinor),
+        byDay: [...acc.day].map(([date, amountMinor]) => ({ date, amountMinor })),
         byMonth: [...acc.month].map(([month, amountMinor]) => ({ month, amountMinor })).sort((a, b) => (a.month < b.month ? -1 : 1)),
         byPerson: [...acc.person]
           .map(([userId, v]) => ({ userId, name: names.get(userId) ?? "?", paidMinor: v.paid, owedMinor: v.owed }))
           .sort((a, b) => b.owedMinor - a.owedMinor),
+        byDayPerson: [...acc.dayPerson]
+          .map(([k, amountMinor]) => {
+            const [date = "", userId = ""] = k.split("|");
+            return { date, userId, amountMinor };
+          })
+          .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : b.amountMinor - a.amountMinor)),
       })),
   };
   return c.json(body);

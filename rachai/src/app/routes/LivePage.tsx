@@ -93,7 +93,7 @@ export function LivePage({ me }: { me: Me }) {
   const action = useLiveAction(id);
   const close = useCloseLive(id);
   const avisar = useToast();
-  const [comoQuem, setComoQuem] = useState(me.id);
+  const [selectedPerson, setComoQuem] = useState(me.id);
   const [chamando, setChamando] = useState(false);
   const [novaPessoa, setNovaPessoa] = useState(false);
   const [novoItem, setNovoItem] = useState(false);
@@ -109,6 +109,7 @@ export function LivePage({ me }: { me: Me }) {
   }
 
   const s = live.data;
+  const comoQuem = s.participants.some(p => p.id === selectedPerson) ? selectedPerson : s.participants[0]?.id ?? "";
   const criador = s.creatorId === me.id;
   const nomes = new Map(s.participants.map((p) => [p.id, p.name]));
   const dinheiro = (n: number) => formatMoney(n, s.currencyCode);

@@ -1,7 +1,7 @@
 import { Copy, MessageCircle, NotebookPen, QrCode } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState, type FormEvent } from "react";
-import { whatsappShareLink } from "../../shared/invite-text";
+import { whatsappShareLink, wifiInviteUrl } from "../../shared/invite-text";
 import type { GroupDetail } from "../../shared/schemas";
 import { createWhatsappGroupLink, groupDescriptionText, groupInviteText } from "../../shared/whatsapp";
 import { ApiError, mensagemDe } from "../api";
@@ -162,7 +162,7 @@ export function GroupInviteSection({ group }: { group: GroupDetail }) {
           <div className="linha-acoes">
             <a
               className={classeBotao({ variante: "whatsapp" })}
-              href={whatsappShareLink(groupInviteText({ groupName: group.name, url }))}
+              href={whatsappShareLink(groupInviteText({ groupName: group.name, url: wifiInviteUrl(url) }))}
               target="_blank"
               rel="noopener noreferrer"
             >

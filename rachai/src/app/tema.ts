@@ -8,7 +8,10 @@ import { useSyncExternalStore } from "react";
 export type Tema = "auto" | "claro" | "escuro";
 
 const CHAVE = "rachai-tema";
-const FUNDO = { claro: "#f3f5f7", escuro: "#0e1424" } as const;
+const FUNDOS = {
+  comanda: { claro: "#f6f3ec", escuro: "#141311" },
+  pulso: { claro: "#f0f2f4", escuro: "#11221f" },
+} as const;
 
 export function lerTema(): Tema {
   try {
@@ -39,9 +42,12 @@ export function aplicarTema(tema: Tema): void {
     /* sem armazenamento (aba anônima): o tema vale até fechar */
   }
   // a cor da barra do navegador acompanha: cada <meta> guarda a cor original do seu modo
+  const layout = raiz.dataset.layout === "pulso" ? "pulso" : "comanda";
+  const fundo = FUNDOS[layout];
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
-    meta.dataset.original ??= meta.content;
-    meta.content = tema === "auto" ? meta.dataset.original : FUNDO[tema];
+    const ehEscuro = meta.media.includes("dark");
+    const cor = tema === "auto" ? fundo[ehEscuro ? "escuro" : "claro"] : fundo[tema];
+    meta.content = cor;
   }
   ouvintes.forEach((f) => f());
 }

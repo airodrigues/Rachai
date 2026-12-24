@@ -1,3 +1,4 @@
+import { drawingSprite, type AvatarMap } from "../../shared/avatars";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { t } from "../strings";
 
@@ -17,12 +18,25 @@ function tom(seed: string): number {
   return h % 4;
 }
 
-export function Avatar({ nome, id, tamanho }: { nome: string; id?: string; tamanho?: "pequeno" | "grande" }) {
+export const AvatarContext = createContext<AvatarMap>({});
+
+export function Avatar({ nome, id, tamanho, escolha }: {
+  nome: string; id?: string; tamanho?: "pequeno" | "grande"; escolha?: string | null;
+}) {
+  const avatars = useContext(AvatarContext);
+  const key = escolha === undefined && id ? avatars[id] : escolha;
+  const sprite = key ? drawingSprite(key) : null;
+  const photo = id && key?.startsWith("foto-") ? "/api/avatars/" + id + "/" + key : null;
+  const [failed, setFailed] = useState<string | null>(null);
   const n = tom(id ?? nome);
-  const classes = ["avatar", n > 0 && `avatar--${n}`, tamanho && `avatar--${tamanho}`].filter(Boolean).join(" ");
+  const classes = ["avatar", n > 0 && "avatar--" + n, tamanho && "avatar--" + tamanho].filter(Boolean).join(" ");
   return (
     <span className={classes} aria-hidden="true">
-      {iniciais(nome)}
+      {sprite ? <span className="avatar__arte" style={{
+        backgroundImage: `url(${sprite.sheet})`,
+        backgroundPosition: (sprite.cell % 4) * 100 / 3 + "% " + Math.floor(sprite.cell / 4) * 100 / 3 + "%",
+      }} /> : photo && failed !== photo ?
+        <img alt="" src={photo} onError={() => setFailed(photo)} /> : iniciais(nome)}
     </span>
   );
 }

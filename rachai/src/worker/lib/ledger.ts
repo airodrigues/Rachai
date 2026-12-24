@@ -10,7 +10,7 @@ import { toPerson } from "./people";
  * despesa excluída e despesa de grupo excluído ficam de fora de toda conta.
  */
 
-export type LedgerRow = ShareRow & { groupId: string | null; currency: string };
+export type LedgerRow = ShareRow & { settlementId?: string; groupId: string | null; currency: string };
 
 /** Despesa viva: não excluída e, se for de grupo, com o grupo também vivo. */
 const alive = and(isNull(expenses.deletedAt), or(isNull(expenses.groupId), isNull(groups.deletedAt)));
@@ -35,12 +35,18 @@ export async function rowsInvolving(db: Db, userId: string): Promise<LedgerRow[]
     .where(and(alive, inArray(shares.expenseId, mine)));
 }
 
+// Pagamentos posteriores ao fechamento abatem só o par escolhido. Não redistribuir
+// o saldo dos outros amigos depois que eles já receberam os dados do Pix.
+const settlementId = sql<string>`case when ${expenses.isPayment} = 1 and ${expenses.createdAt} > ${groups.closedAt}
+  then ${expenses.id} else '' end`;
+
 /** Todas as partes das despesas vivas de um grupo. */
 export async function rowsOfGroup(db: Db, groupId: string): Promise<LedgerRow[]> {
   return db
-    .select(rowSelect)
+    .select({ ...rowSelect, settlementId })
     .from(shares)
     .innerJoin(expenses, eq(expenses.id, shares.expenseId))
+    .innerJoin(groups, eq(groups.id, expenses.groupId))
     .where(and(eq(expenses.groupId, groupId), isNull(expenses.deletedAt)));
 }
 
@@ -67,9 +73,17 @@ export function toMoney(byCurrency: Map<string, number> | Record<string, number>
 export function groupDebts(rows: LedgerRow[], simplify: boolean): DebtDto[] {
   const out: DebtDto[] = [];
   for (const [currency, list] of groupBy(rows, (r) => r.currency)) {
-    const debts: Debt[] = simplify
-      ? simplifyDebts(netByUser(list))
-      : sumDebts([...groupBy(list, (r) => r.expenseId).values()].flatMap(expenseDebts));
+    const payments = simplify ? list.filter(r => r.settlementId) : [];
+    let debts: Debt[];
+    if (!simplify) {
+      debts = sumDebts([...groupBy(list, r => r.expenseId).values()].flatMap(expenseDebts));
+    } else if (payments.length) {
+      const original = simplifyDebts(netByUser(list.filter(r => !r.settlementId)));
+      const paid = [...groupBy(payments, r => r.settlementId!).values()].flatMap(expenseDebts);
+      debts = sumDebts([...original, ...paid]);
+    } else {
+      debts = simplifyDebts(netByUser(list));
+    }
     for (const d of debts) out.push({ ...d, currency });
   }
   return out;
@@ -95,15 +109,16 @@ export type PairBalance = { otherId: string; groupId: string | null; currency: s
  */
 export async function pairBalances(db: Db, me: string): Promise<PairBalance[]> {
   const rows = await rowsInvolving(db, me);
-  const groupIds = [...new Set(rows.map((r) => r.groupId).filter((g): g is string => g !== null))];
-  const simplified = new Set<string>();
-  if (groupIds.length > 0) {
-    const flagged = await db
-      .select({ id: groups.id })
-      .from(groups)
-      .where(and(inArray(groups.id, groupIds), eq(groups.simplifyByDefault, true)));
-    for (const g of flagged) simplified.add(g.id);
-  }
+  // Todas as pessoas do grupo contam no acerto direto. Uma consulta agregada evita
+  // uma ida ao banco por grupo e não depende do limite da lista de despesas.
+  const mine = db.select({ id: groupMembers.groupId }).from(groupMembers).where(eq(groupMembers.userId, me));
+  const totals = await db.select({
+    groupId: groups.id, currency: expenses.currencyCode, userId: shares.userId, settlementId,
+    paid: sql<number>`sum(${shares.paidMinor})`, owed: sql<number>`sum(${shares.owedMinor})`,
+  }).from(groups).innerJoin(expenses, eq(expenses.groupId, groups.id)).innerJoin(shares, eq(shares.expenseId, expenses.id))
+    .where(and(inArray(groups.id, mine), eq(groups.simplifyByDefault, true), isNull(groups.deletedAt), isNull(expenses.deletedAt)))
+    .groupBy(groups.id, expenses.currencyCode, shares.userId, settlementId);
+  const simplified = groupBy(totals.map((row) => ({ ...row, expenseId: "" })), (r) => r.groupId);
 
   const out: PairBalance[] = [];
   const push = (groupId: string | null, debts: DebtDto[]) => {
@@ -115,12 +130,8 @@ export async function pairBalances(db: Db, me: string): Promise<PairBalance[]> {
 
   for (const [key, list] of groupBy(rows, (r) => r.groupId ?? "")) {
     const groupId = key === "" ? null : key;
-    if (groupId !== null && simplified.has(groupId)) {
-      // a simplificação olha o grupo inteiro, não só as despesas em que `me` aparece
-      push(groupId, groupDebts(await rowsOfGroup(db, groupId), true));
-    } else {
-      push(groupId, groupDebts(list, false));
-    }
+    const net = groupId ? simplified.get(groupId) : undefined;
+    push(groupId, net ? groupDebts(net, true) : groupDebts(list, false));
   }
   return out;
 }

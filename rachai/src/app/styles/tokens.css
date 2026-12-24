@@ -1,44 +1,46 @@
-/*
- * Identidade do Rachaí: comanda de bar e nota em três vias, escrita a caneta azul.
- * O porquê de cada escolha está em docs/design/rachai-identidade.md.
- */
+@font-face {
+  font-family: "DM Sans";
+  src: url("./dm-sans.woff2") format("woff2");
+  font-weight: 100 1000;
+  font-display: swap;
+}
 :root {
   color-scheme: light;
 
-  --papel: #f3f5f7;
-  --folha: #ffffff;
-  --folha-2: #f8f9fb;
-  --tinta: #14213d;
-  --tinta-2: #4a5673;
-  --tinta-3: #7a849c;
-  --pauta: #d5dce8;
-  --pauta-forte: #b4bfd3;
+  --papel: #f0f2f4;
+  --folha: #fffefa;
+  --folha-2: #f6f4ed;
+  --tinta: #202d2a;
+  --tinta-2: #626e68;
+  --tinta-3: #67766e;
+  --pauta: #e7e6df;
+  --pauta-forte: #b7c6bf;
 
-  --caneta: #1d46c2;
-  --caneta-forte: #16379b;
-  --caneta-suave: #dce6ff;
-  --sobre-caneta: #ffffff;
+  --caneta: #006854;
+  --caneta-forte: #005948;
+  --caneta-suave: #dbf0e6;
+  --sobre-caneta: #fffefa;
 
-  --via-amarela: #ffe873;
-  --via-amarela-suave: #fff6c2;
-  --via-rosa: #ffc2cf;
-  --via-rosa-suave: #ffe4ea;
-  --sobre-via: #14213d;
+  --via-amarela: #abe9ce;
+  --via-amarela-suave: #e2f6ee;
+  --via-rosa: #ffce9d;
+  --via-rosa-suave: #ffecdc;
+  --sobre-via: #202d2a;
 
-  --receber: #14794a;
+  --receber: #087663;
   --receber-suave: #ddf3e6;
   --pagar: #c2372b;
   --pagar-suave: #fbe2df;
 
-  --foco: #1d46c2;
+  --foco: #006854;
   --veu: rgb(20 33 61 / 0.45);
   --sombra-papel: 0 1px 0 rgb(20 33 61 / 0.06), 0 14px 28px -18px rgb(20 33 61 / 0.45);
 
-  --fonte-titulo: "Bricolage Grotesque Variable", "Arial Narrow", system-ui, sans-serif;
-  --fonte-texto: "Atkinson Hyperlegible Next Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fonte-titulo: var(--fonte-texto);
+  --fonte-texto: "DM Sans", system-ui, sans-serif;
 
-  --raio-papel: 4px;
-  --raio-controle: 12px;
+  --raio-papel: 22px;
+  --raio-controle: 15px;
   --raio-pilula: 999px;
 
   --e1: 4px;
@@ -59,32 +61,32 @@
   :root:not([data-tema="claro"]) {
     color-scheme: dark;
 
-    --papel: #0e1424;
-    --folha: #161e33;
-    --folha-2: #1b2540;
-    --tinta: #eef1f8;
-    --tinta-2: #a9b3cb;
-    --tinta-3: #7f8aa6;
-    --pauta: #283352;
-    --pauta-forte: #3a4770;
+    --papel: #11221f;
+    --folha: #1a302b;
+    --folha-2: #213a35;
+    --tinta: #f2f6ef;
+    --tinta-2: #b2c5bd;
+    --tinta-3: #a5b9b0;
+    --pauta: #2b3b36;
+    --pauta-forte: #4b655d;
 
-    --caneta: #9db3ff;
-    --caneta-forte: #b9c8ff;
-    --caneta-suave: #223060;
-    --sobre-caneta: #0e1424;
+    --caneta: #86e7bd;
+    --caneta-forte: #94ebce;
+    --caneta-suave: #25423c;
+    --sobre-caneta: #11221f;
 
-    --via-amarela: #f4dc55;
-    --via-amarela-suave: #3a3620;
-    --via-rosa: #f3a9ba;
-    --via-rosa-suave: #3d2530;
-    --sobre-via: #14213d;
+    --via-amarela: #86e7bd;
+    --via-amarela-suave: #254039;
+    --via-rosa: #ffce9d;
+    --via-rosa-suave: #4c3527;
+    --sobre-via: #202d2a;
 
-    --receber: #62d39c;
+    --receber: #74e1bc;
     --receber-suave: #17352a;
     --pagar: #ff8f80;
     --pagar-suave: #40201d;
 
-    --foco: #9db3ff;
+    --foco: #86e7bd;
     --veu: rgb(4 8 18 / 0.66);
     --sombra-papel: 0 1px 0 rgb(0 0 0 / 0.4), 0 16px 30px -18px rgb(0 0 0 / 0.9);
   }
@@ -94,32 +96,32 @@
 :root[data-tema="escuro"] {
   color-scheme: dark;
 
-  --papel: #0e1424;
-  --folha: #161e33;
-  --folha-2: #1b2540;
-  --tinta: #eef1f8;
-  --tinta-2: #a9b3cb;
-  --tinta-3: #7f8aa6;
-  --pauta: #283352;
-  --pauta-forte: #3a4770;
+  --papel: #11221f;
+  --folha: #1a302b;
+  --folha-2: #213a35;
+  --tinta: #f2f6ef;
+  --tinta-2: #b2c5bd;
+  --tinta-3: #a5b9b0;
+  --pauta: #2b3b36;
+  --pauta-forte: #4b655d;
 
-  --caneta: #9db3ff;
-  --caneta-forte: #b9c8ff;
-  --caneta-suave: #223060;
-  --sobre-caneta: #0e1424;
+  --caneta: #86e7bd;
+  --caneta-forte: #94ebce;
+  --caneta-suave: #25423c;
+  --sobre-caneta: #11221f;
 
-  --via-amarela: #f4dc55;
-  --via-amarela-suave: #3a3620;
-  --via-rosa: #f3a9ba;
-  --via-rosa-suave: #3d2530;
-  --sobre-via: #14213d;
+  --via-amarela: #86e7bd;
+  --via-amarela-suave: #254039;
+  --via-rosa: #ffce9d;
+  --via-rosa-suave: #4c3527;
+  --sobre-via: #202d2a;
 
-  --receber: #62d39c;
+  --receber: #74e1bc;
   --receber-suave: #17352a;
   --pagar: #ff8f80;
   --pagar-suave: #40201d;
 
-  --foco: #9db3ff;
+  --foco: #86e7bd;
   --veu: rgb(4 8 18 / 0.66);
   --sombra-papel: 0 1px 0 rgb(0 0 0 / 0.4), 0 16px 30px -18px rgb(0 0 0 / 0.9);
 }

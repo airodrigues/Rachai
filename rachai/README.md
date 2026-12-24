@@ -66,15 +66,31 @@ Publicado em 2026-11-30 em `https://rachai.maonarodaweb.com.br`. Os passos abaix
    npm run deploy
    ```
 5. Abra o endereço, crie a sua conta com o código de instalação e convide as pessoas.
-6. Depois de criar a sua conta, apague o código: `npx wrangler secret delete SETUP_TOKEN`. Enquanto ele existir, quem o descobrir pode trocar a senha do dono. Recoloque só se precisar recuperar o acesso.
+6. Depois de criar a sua conta, apague o código com `npx wrangler secret delete SETUP_TOKEN`. Enquanto ele existir, quem o descobrir pode trocar a senha do dono.
 
-**Senha e limite de CPU.** A senha é protegida com PBKDF2. O número de iterações fica em `PBKDF2_ITERS` no `wrangler.jsonc` e está em 20 mil, calibrado para o plano gratuito do Workers, que dá 10 ms de CPU por requisição: medido neste computador, 20 mil iterações levam cerca de 3,5 ms e 100 mil levam cerca de 17 ms. O limite não é aplicado no desenvolvimento local, então a confirmação só vem com o app publicado: se o login responder "Worker exceeded resource limits" (erro 1102), reduza o valor e publique de novo. No plano pago, suba para `100000`. Em qualquer mudança ninguém perde o acesso: cada senha guarda as iterações com que foi gravada e é regravada com o valor novo no próximo login.
+**Senha e limite de CPU.** O plano pago usa 100 mil iterações de PBKDF2 em `PBKDF2_ITERS` no `wrangler.jsonc`. O app atualiza os registros antigos no próximo login.
 
 **Notificações e limite de CPU.** Cada notificação enviada custa perto de 1 ms de CPU (medido em Node neste computador), e o envio roda depois da resposta: se o limite do plano gratuito estourar, perdem-se avisos, nunca a despesa. Há um teto de 30 envios por evento.
 
 **Leitura de recibo e cota.** O modelo fica em `RECEIPT_MODEL` no `wrangler.jsonc`. O plano gratuito do Workers AI dá 10 mil neurônios por dia; quando a cota acaba, o botão responde que a leitura não está disponível e o resto do app segue normal.
 
-Se você esquecer a senha do dono, há uma saída de emergência: `POST /api/setup/recover` com `{ "token": "<SETUP_TOKEN>", "password": "<senha nova>" }`.
+## Biometria e chaves de acesso
+
+Em **Conta → Biometria**, cada pessoa pode cadastrar uma chave de acesso ou remover uma chave do Rachaí. O cadastro também funciona para quem entrou por convite sem criar senha. Se a sessão tiver mais de 15 minutos e a conta tiver senha ou PIN, o app pede a confirmação antes de cadastrar uma chave. A entrada por biometria dispensa o número de celular. O sistema operacional escolhe o método de desbloqueio disponível.
+
+O Worker verifica a origem em `PASSKEY_ORIGIN` e usa o domínio como identificador WebAuthn. Um domínio diferente exige novas chaves. Para testar, use o domínio HTTPS do app ou localhost. O endereço HTTP do Wi-Fi não permite WebAuthn. Para testar no aparelho, ative a biometria, saia da conta e escolha **Entrar com biometria**. A recuperação por código de administrador ou por link com uma senha nova revoga as chaves da conta. Trocar a senha dentro da conta mantém as chaves.
+
+## Administração durante os testes
+
+Com `ADMIN_GROUP_ACCESS` definido como `enabled` em `wrangler.jsonc`, o administrador pode gerenciar grupos mesmo depois de sair. Em **Grupos → Outros grupos · Administração**, abra um grupo para alterar os lançamentos, os integrantes e o fechamento. **Entrar no grupo** torna o administrador participante das próximas divisões. As chaves Pix permanecem restritas às partes de cada acerto.
+
+Para restringir o administrador aos grupos dos quais participa, troque o valor por `disabled`, atualize os tipos com `npx wrangler types` e publique com `npm run deploy`.
+
+## Recuperar o acesso de administrador
+
+No computador com o Wrangler autenticado, execute `node scripts/admin-code.mjs NNNN` na pasta `rachai`. Substitua `NNNN` pelos quatro últimos dígitos do celular cadastrado. Isso emite um código para a conta de produção e invalida o código anterior.
+
+Abra o arquivo local indicado pelo comando e copie a primeira linha. Use [Recuperar acesso de administrador](https://rachai.maonarodaweb.com.br/administrador) com o celular completo e o código. O código vale por uma hora e só pode ser usado uma vez. Escolha um PIN de seis dígitos. A troca encerra as sessões antigas. Entre com o novo PIN e apague o arquivo local.
 
 ## Estrutura
 

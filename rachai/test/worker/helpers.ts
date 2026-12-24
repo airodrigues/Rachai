@@ -30,7 +30,9 @@ export async function call<T = any>(
   } catch {
     /* corpo sem JSON */
   }
-  const setCookie = res.headers.get("set-cookie");
+  // Ao entrar por biometria, a resposta limpa o cookie do desafio e cria o da sessão.
+  const cookies = res.headers.getSetCookie();
+  const setCookie = cookies.find((value) => value.startsWith("rachai_session=")) ?? cookies[0];
   const cookie = setCookie ? setCookie.split(";")[0]! : null;
   return { status: res.status, body, cookie };
 }

@@ -7,7 +7,7 @@
   min-height: 48px;
   padding: 0 var(--e5);
   border: 2px solid transparent;
-  border-radius: var(--raio-controle);
+  border-radius: var(--raio-pilula);
   background: var(--caneta);
   color: var(--sobre-caneta);
   font-weight: 650;
@@ -286,14 +286,10 @@ a.caderneta__linha:hover {
   filter: drop-shadow(0 12px 14px rgb(20 33 61 / 0.18));
 }
 .comanda {
-  --dente: 9px;
-  padding: var(--e5) var(--e5) calc(var(--e5) + var(--dente));
-  background: var(--via-amarela);
-  color: var(--sobre-via);
-  border-radius: var(--raio-papel) var(--raio-papel) 0 0;
-  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--dente))
-    100%;
-  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--dente)) 100%;
+  padding: var(--e5);
+  background: var(--via-amarela-suave);
+  color: var(--tinta);
+  border-radius: var(--raio-papel);
 }
 .comanda__titulo {
   font-family: var(--fonte-titulo);
@@ -315,7 +311,7 @@ a.caderneta__linha:hover {
   justify-content: space-between;
   gap: var(--e4);
   padding: 6px 0;
-  border-bottom: 1px dashed rgb(20 33 61 / 0.35);
+  border-bottom: 1px solid var(--pauta-forte);
 }
 .comanda__linha:last-child {
   border-bottom: 0;

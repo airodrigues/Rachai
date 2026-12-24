@@ -109,7 +109,9 @@ describe("despesa em grupo", () => {
 
     const g = (await call("GET", "/api/groups/" + casa, { cookie: caio.cookie })).body.group;
     expect(g.myBalances).toEqual([{ currency: "BRL", amountMinor: -3000 }]);
-    expect(g.debts).toEqual([
+    expect(g.debts).toEqual([{ from: caio.id, to: ale.id, amount: 3000, currency: "BRL" }]);
+    const admin = (await call("GET", "/api/groups/" + casa, { cookie: ale.cookie })).body.group;
+    expect(admin.debts).toEqual([
       { from: bia.id, to: ale.id, amount: 3000, currency: "BRL" },
       { from: caio.id, to: ale.id, amount: 3000, currency: "BRL" },
     ].sort((a, b) => (a.from < b.from ? -1 : 1)));
@@ -245,27 +247,87 @@ describe("despesa em grupo", () => {
     expect(edit.status).toBe(400);
   });
 
-  it("sair do grupo só com saldo zerado", async () => {
+  it("de quatro participantes, remove quem não teve lançamentos e mantém o grupo aberto", async () => {
+    const antes = (await call("GET", "/api/groups/" + casa, { cookie: ale.cookie })).body.group;
+    expect(antes.memberCount).toBe(4);
+    expect(antes.hasActivity).toBe(true);
+    expect(antes.members.find((m: any) => m.id === voId).hasActivity).toBe(false);
+    expect(antes.members.find((m: any) => m.id === bia.id)).toMatchObject({ hasActivity: true, balances: [] });
     const devendo = await call("DELETE", "/api/groups/" + casa + "/members/" + caio.id, { cookie: caio.cookie });
     expect(devendo.status).toBe(409);
+    const pago = await call("DELETE", "/api/groups/" + casa + "/members/" + bia.id, { cookie: ale.cookie });
+    expect(pago.status).toBe(409);
     const quite = await call("DELETE", "/api/groups/" + casa + "/members/" + voId, { cookie: ale.cookie });
     expect(quite.status).toBe(200);
     expect(quite.body.group.memberCount).toBe(3);
+    expect(quite.body.group.deletedAt).toBeNull();
+    expect(quite.body.group.debts).toEqual(antes.debts);
   });
 
-  it("grupo excluído tira as despesas dele do saldo; restaurado, voltam", async () => {
-    expect((await call("DELETE", "/api/groups/" + casa, { cookie: ale.cookie })).status).toBe(200);
-    expect(await saldoCom(ale.cookie, caio.id)).toEqual([]);
+  it("recusa excluir grupo com despesas e preserva os saldos", async () => {
+    expect((await call("DELETE", "/api/groups/" + casa, { cookie: ale.cookie })).status).toBe(409);
+    expect(await saldoCom(ale.cookie, caio.id)).toEqual([{ currency: "BRL", amountMinor: 4000 }]);
+    expect((await call("GET", "/api/groups/" + casa, { cookie: ale.cookie })).body.group.deletedAt).toBeNull();
+  });
+
+  it.each([false, true])("exclui e permite restaurar grupo sem lançamentos, com convidados = %s", async (comOutros) => {
+    const cookie = ale.cookie;
+    const res = await call("POST", "/api/groups", { cookie, body: { name: "Teste", memberIds: comOutros ? [bia.id, caio.id] : [] } });
+    const id = res.body.group.id;
+    const path = "/api/groups/" + id;
+    expect(res.body.group.hasActivity).toBe(false);
+    if (!comOutros) expect((await call("DELETE", path + "/members/" + ale.id, { cookie })).status).toBe(409);
+    await call("POST", path + "/invite-link", { cookie });
+    expect((await call("DELETE", path, { cookie })).status).toBe(200);
     const lista = await call("GET", "/api/groups", { cookie: ale.cookie });
-    expect(lista.body.groups).toEqual([]);
-    expect(lista.body.deleted.map((g: any) => g.id)).toEqual([casa]);
+    expect(lista.body.groups.map((g: any) => g.id)).not.toContain(id);
+    expect(lista.body.deleted.map((g: any) => g.id)).toContain(id);
     const lancar = await call("POST", "/api/expenses", {
       cookie: ale.cookie,
-      body: despesa({ groupId: casa, paid: { [ale.id]: 9000 }, split: { type: "equal", userIds: [ale.id, bia.id] } }),
+      body: despesa({ groupId: id, paid: { [ale.id]: 9000 }, split: { type: "equal", userIds: [ale.id] } }),
     });
     expect(lancar.status).toBe(410);
-    expect((await call("POST", "/api/groups/" + casa + "/restore", { cookie: bia.cookie })).status).toBe(200);
-    expect(await saldoCom(ale.cookie, caio.id)).toEqual([{ currency: "BRL", amountMinor: 4000 }]);
+    const restored = await call("POST", path + "/restore", { cookie: comOutros ? bia.cookie : cookie });
+    expect(restored.body.group).toMatchObject({ deletedAt: null, inviteCode: null, memberCount: comOutros ? 3 : 1 });
+  });
+
+  it("preserva o grupo quitado, cancela só o convite de quem sai e limpa a divisão padrão inválida", async () => {
+    const cookie = ale.cookie;
+    const { id } = (await call("POST", "/api/groups", { cookie, body: { name: "Passeio", memberIds: [bia.id] } })).body.group;
+    const path = "/api/groups/" + id;
+    const invite = await call("POST", path + "/personal-invites", { cookie, body: { name: "Leo", phone: "11995620017" } });
+    const leo = invite.body.person.id;
+    const token = invite.body.url.split("/").pop();
+    const split = { type: "equal", userIds: [ale.id, leo] };
+    const edit = await call("PATCH", path, { cookie, body: { defaultSplit: split, version: 1 } });
+    expect(edit.body.group.defaultSplit).toEqual(split);
+    const exp = await call("POST", "/api/expenses", { cookie, body:
+      despesa({ groupId: id, paid: { [ale.id]: 9000 }, split: { type: "equal", userIds: [bia.id] } }) });
+    expect(exp.status).toBe(200);
+    const pay = await call("POST", "/api/payments", { cookie: bia.cookie,
+      body: { guid: guid(), groupId: id, fromUserId: bia.id, toUserId: ale.id, amountMinor: 9000, currencyCode: "BRL", date: HOJE } });
+    expect(pay.status).toBe(200);
+    expect((await call("DELETE", path, { cookie })).status).toBe(409);
+    const group = (await call("GET", path, { cookie })).body.group;
+    expect(group).toMatchObject({ hasActivity: true, debts: [], pendingInviteIds: [leo] });
+    expect((await call("DELETE", path + "/members/" + ale.id, { cookie })).status).toBe(409);
+    const removed = await call("DELETE", path + "/members/" + leo, { cookie });
+    expect(removed.body.group).toMatchObject({ defaultSplit: null, memberCount: 2, pendingInviteIds: [], deletedAt: null });
+    expect((await call("GET", "/api/friends/" + leo, { cookie })).body.person.registrationStatus).toBe("dummy");
+    expect((await call("POST", "/api/invites/" + token + "/accept", { body: {} })).status).toBe(410);
+  });
+
+  it("lançamento excluído não impede a remoção e não volta sem os participantes", async () => {
+    const cookie = ale.cookie;
+    const { id } = (await call("POST", "/api/groups", { cookie, body: { name: "Piquenique", memberIds: [bia.id] } })).body.group;
+    const exp = await call("POST", "/api/expenses", { cookie, body:
+      despesa({ groupId: id, paid: { [ale.id]: 9000 }, split: { type: "equal", userIds: [bia.id] } }) });
+    const path = "/api/expenses/" + exp.body.expense.id;
+    expect((await call("DELETE", path, { cookie })).status).toBe(200);
+    expect((await call("DELETE", "/api/groups/" + id + "/members/" + bia.id, { cookie })).status).toBe(200);
+    expect((await call("POST", path + "/restore", { cookie })).status).toBe(400);
+    expect((await call("DELETE", "/api/groups/" + id, { cookie })).status).toBe(200);
+    expect((await call("POST", path + "/restore", { cookie })).status).toBe(410);
   });
 });
 
@@ -352,7 +414,32 @@ describe("despesa entre amigos, fora de grupo", () => {
 });
 
 describe("simplificação de dívidas no grupo", () => {
-  it("com a opção ligada, a dívida em cadeia vira um pagamento só", async () => {
+  it("desconta o repasse intermediário e atualiza os centavos após acerto parcial", async () => {
+    const cookie = ale.cookie;
+    const g = await call("POST", "/api/groups", { cookie, body: { name: "Passeio", groupType: "trip", memberIds: [bia.id, caio.id] } });
+    const groupId = g.body.group.id;
+    const debts = async () => (await call("GET", "/api/groups/" + groupId, { cookie })).body.group.debts;
+    for (const [from, to, amount] of [[caio.id, ale.id, 1001], [caio.id, bia.id, 5001], [ale.id, bia.id, 4001]] as const) {
+      const res = await call("POST", "/api/expenses", { cookie, body: despesa({
+        groupId, costMinor: amount, paid: { [to]: amount }, split: { type: "exact", amounts: { [from]: amount } },
+      }) });
+      expect(res.status).toBe(200);
+    }
+    const remaining = (amount: number) => [
+      { from: caio.id, to: bia.id, amount: 6002, currency: "BRL" },
+      { from: ale.id, to: bia.id, amount, currency: "BRL" },
+    ];
+    expect(await debts()).toEqual(remaining(3000));
+    for (const [fromUserId, amountMinor] of [[ale.id, 1000], [ale.id, 2000], [caio.id, 6002]] as const) {
+      const pay = await call("POST", "/api/payments", { cookie,
+        body: { guid: guid(), groupId, fromUserId, toUserId: bia.id, amountMinor, currencyCode: "BRL", date: HOJE } });
+      expect(pay.status).toBe(200);
+      if (amountMinor === 1000) expect(await debts()).toEqual(remaining(2000));
+    }
+    expect(await debts()).toEqual([]);
+  });
+
+  it("simplifica por padrão e permite voltar à divisão por pares", async () => {
     const g = await call("POST", "/api/groups", { cookie: ale.cookie, body: { name: "Viagem", groupType: "trip", memberIds: [bia.id, caio.id] } });
     const gid = g.body.group.id;
     // Bia deve 100 a Alê; Caio deve 100 a Bia
@@ -360,9 +447,11 @@ describe("simplificação de dívidas no grupo", () => {
     await call("POST", "/api/expenses", { cookie: bia.cookie, body: despesa({ groupId: gid, costMinor: 10000, paid: { [bia.id]: 10000 }, split: { type: "exact", amounts: { [caio.id]: 10000 } } }) });
 
     const antes = (await call("GET", "/api/groups/" + gid, { cookie: ale.cookie })).body.group;
-    expect(antes.debts).toHaveLength(2);
+    expect(antes.debts).toEqual([{ from: caio.id, to: ale.id, amount: 10000, currency: "BRL" }]);
+    const direto = await call("PATCH", "/api/groups/" + gid, { cookie: ale.cookie, body: { simplifyByDefault: false, version: antes.version } });
+    expect(direto.body.group.debts).toHaveLength(2);
 
-    const ligado = await call("PATCH", "/api/groups/" + gid, { cookie: ale.cookie, body: { simplifyByDefault: true, version: antes.version } });
+    const ligado = await call("PATCH", "/api/groups/" + gid, { cookie: ale.cookie, body: { simplifyByDefault: true, version: direto.body.group.version } });
     expect(ligado.body.group.debts).toEqual([{ from: caio.id, to: ale.id, amount: 10000, currency: "BRL" }]);
     // o saldo entre amigos passa a refletir a dívida simplificada daquele grupo
     const det = await call("GET", "/api/friends/" + caio.id, { cookie: ale.cookie });

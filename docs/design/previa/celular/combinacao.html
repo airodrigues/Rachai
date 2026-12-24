@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rachaí · Postal + Pulso</title>
+<style>
+@font-face{font-family:DM;src:url(dm-sans.woff2)}
+*{box-sizing:border-box}
+body{font:15px DM,system-ui,sans-serif;margin:0;background:#e9eeeb;color:#203831}
+main{width:min(846px,96%);margin:auto;display:grid;grid-template-columns:1fr 1fr;gap:clamp(18px,3vw,38px)}
+section{min-width:0}
+h2{margin:0;font-weight:680;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px;height:54px;letter-spacing:-.4px}
+svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
+iframe{border:0;display:block;width:100%;height:clamp(595px,calc(100dvh - 76px),855px);background:#fffcf7;border-radius:29px;box-shadow:0 0 0 1px #09282012,0 10px 30px #10271b0c}
+section+section iframe{background:#11221f}
+@media(max-width:749px){
+ main,iframe{width:100%;max-width:none;display:block}
+ iframe{height:100dvh;border-radius:0}
+ section+section,h2{display:none}
+ body{background:#11221f}
+}
+</style>
+</head>
+<body>
+<main>
+<section><h2><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Tema claro</h2>
+<iframe title="Rachaí · Primeira prévia"></iframe></section>
+<section><h2><svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z"/></svg>Tema escuro</h2>
+<iframe title="Rachaí · Segunda prévia"></iframe></section>
+</main>
+<script>
+const framesList=[...document.querySelectorAll("iframe")];
+const modes=[new URLSearchParams(location.search).get("tema")==="escuro",false];
+modes[1]=!modes[0];
+const symbols=[...document.querySelectorAll("h2")].map(h=>h.innerHTML);
+function apply(i){
+ const el=framesList[i];
+ el.previousElementSibling.innerHTML=symbols[Number(modes[i])];
+ el.contentWindow.postMessage({rachaiTheme:modes[i]},"*");
+}
+window.addEventListener("message",event=>{
+ const i=framesList.findIndex(el=>el.contentWindow===event.source);
+ if(i===-1)return;
+ if(event.data?.ready)apply(i);
+ if(typeof event.data?.toggleRachai==="boolean"){
+  modes[i]=event.data.toggleRachai;
+  modes[1-i]=!modes[i];
+  apply(i);apply(1-i);
+ }
+});
+framesList.forEach((el,i)=>{
+ el.src="app.html?v=4&tema="+(modes[i]?"escuro":"claro");
+});
+</script>
+</body>
+</html>

@@ -1,10 +1,10 @@
-import "@fontsource-variable/bricolage-grotesque/standard.css";
-import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/ui.css";
 import "./styles/shell.css";
 import "./styles/pages.css";
+import "./styles/pulso.css";
+import "./styles/comanda.css";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
@@ -16,6 +16,7 @@ import { App } from "./App";
 import "./instalar";
 import { registrarErrosGlobais } from "./diag";
 import { manterCache, restaurarCache } from "./offline";
+import { aplicarLayout, lerLayout } from "./layout";
 import { aplicarTema, lerTema } from "./tema";
 import { UpdatePrompt } from "./pwa";
 import { ToastProvider } from "./ui/bits";
@@ -33,6 +34,7 @@ const queryClient = new QueryClient({
   },
 });
 
+aplicarLayout(lerLayout());
 aplicarTema(lerTema());
 registrarErrosGlobais();
 

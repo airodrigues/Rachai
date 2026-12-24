@@ -1,12 +1,12 @@
-import { eq } from "drizzle-orm";
+import { and, eq, exists, gt, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { normalizePhone } from "../../shared/phone";
-import { setupSchema } from "../../shared/schemas";
+import { ownerRecoverySchema, setupSchema } from "../../shared/schemas";
 import { hashPassword, itersFromEnv } from "../auth/password";
 import { createSession, destroyUserSessions } from "../auth/session";
-import { users } from "../db/schema";
+import { invites, passkeys, sessions, users } from "../db/schema";
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
-import { newId, now, safeEqual } from "../lib/ids";
+import { newId, now, safeEqual, sha256Hex } from "../lib/ids";
 import { toMe } from "../lib/people";
 
 /**
@@ -27,6 +27,38 @@ function checkToken(c: Ctx, token: string): void {
 
 setupRoutes.get("/status", async (c) => {
   return c.json({ needsSetup: (await findOwner(c)) === null });
+});
+
+/** O código temporário é emitido pelo operador com acesso ao D1 e nunca via rota pública. */
+setupRoutes.post("/admin", async (c) => {
+  const body = await readBody(c, ownerRecoverySchema);
+  const db = c.var.db;
+  const digest = await sha256Hex("rachai-admin:" + body.code);
+  const invalid = "Confira o celular e o código. Ele pode ter vencido ou já ter sido usado.";
+  const phone = normalizePhone(body.phone);
+  const [owner] = await db.select({ id: users.id }).from(users)
+    .where(and(eq(users.isOwner, true), eq(users.phone, phone ?? ""))).limit(1);
+  const valid = (id: string, time: number) => and(
+    eq(invites.tokenHash, digest), eq(invites.kind, "reset"), eq(invites.userId, id),
+    eq(invites.createdBy, id), isNull(invites.groupId), isNull(invites.usedAt), gt(invites.expiresAt, time),
+  );
+  const [code] = await db.select({ id: invites.id }).from(invites).where(valid(owner?.id ?? "", now())).limit(1);
+  if (!owner || !phone || !code) fail("forbidden", invalid);
+  const pw = await hashPassword(body.password, itersFromEnv(c.env));
+  const t = now();
+  // A troca, a revogação das sessões e o consumo do código são uma única transação.
+  const unused = exists(db.select({ id: invites.id }).from(invites).where(valid(owner.id, t)));
+  const [changed] = await db.batch([
+    db.update(users).set({
+      passwordHash: pw.hash, passwordSalt: pw.salt, passwordIters: pw.iters,
+      failedLogins: 0, lockedUntil: null, updatedAt: t,
+    }).where(and(eq(users.id, owner.id), eq(users.isOwner, true), eq(users.phone, phone), unused)).returning({ id: users.id }),
+    db.delete(sessions).where(and(eq(sessions.userId, owner.id), unused)),
+    db.delete(passkeys).where(and(eq(passkeys.userId, owner.id), unused)),
+    db.update(invites).set({ usedAt: t }).where(valid(owner.id, t)),
+  ]);
+  if (!changed.length) fail("forbidden", invalid);
+  return c.json({ ok: true });
 });
 
 setupRoutes.post("/", async (c) => {
@@ -75,6 +107,7 @@ setupRoutes.post("/recover", async (c) => {
     })
     .where(eq(users.id, owner.id));
   await destroyUserSessions(c, owner.id);
+  await c.var.db.delete(passkeys).where(eq(passkeys.userId, owner.id));
   await createSession(c, owner.id);
   return c.json({ user: toMe(owner) });
 });

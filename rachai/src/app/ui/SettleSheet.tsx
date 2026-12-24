@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { CURRENCIES } from "../../shared/money";
+import { CURRENCIES, formatMoney } from "../../shared/money";
 import { newGuid } from "../../shared/guid";
 import type { Person } from "../../shared/schemas";
 import { mensagemDe } from "../api";
@@ -25,12 +25,16 @@ export type AcertoSugerido = {
  * com a dívida em aberto, e a pessoa só confirma.
  */
 export function SettleSheet({
+  participante,
+  direto = false,
   aberta,
   aoFechar,
   pessoas,
   sugestao,
   moedaPadrao,
 }: {
+  participante?: string;
+  direto?: boolean;
   aberta: boolean;
   aoFechar: () => void;
   /** Quem pode aparecer como pagador ou recebedor neste contexto. */
@@ -38,6 +42,7 @@ export function SettleSheet({
   sugestao: AcertoSugerido | null;
   moedaPadrao: string;
 }) {
+  const [editar, setEditar] = useState(false);
   const pay = useCreatePayment();
   const avisar = useToast();
   const guid = useMemo(() => newGuid(), [aberta]);
@@ -50,6 +55,7 @@ export function SettleSheet({
 
   useEffect(() => {
     if (!aberta) return;
+    setEditar(false);
     setFrom(sugestao?.fromUserId ?? pessoas[0]?.id ?? "");
     setTo(sugestao?.toUserId ?? pessoas[1]?.id ?? "");
     setCurrency(sugestao?.currency ?? moedaPadrao);
@@ -79,15 +85,20 @@ export function SettleSheet({
       <form className="pilha pilha--folgada" onSubmit={enviar} noValidate>
         {pay.isError && <p className="aviso" role="alert">{mensagemDe(pay.error)}</p>}
         {!sugestao && <p className="texto-2 pequeno">{t.acerto.nada}</p>}
-        <div className="pilha">
-          <SelectField rotulo={t.acerto.quemPaga} value={from} onChange={(e) => setFrom(e.target.value)}>
+        {direto && !editar ? <>
+          <strong>{pessoas.find(p => p.id === from)?.name} → {pessoas.find(p => p.id === to)?.name}</strong>
+          <h2>{formatMoney(amount ?? 0, currency)}</h2>
+          <p className="texto-2">Confirme apenas se o pagamento já foi feito.</p>
+          <Button variante="contorno" disabled={pay.isPending} onClick={() => setEditar(true)}>Alterar valor ou data</Button>
+        </> : <div className="pilha">
+          <SelectField rotulo={t.acerto.quemPaga} value={from} onChange={(e) => { setFrom(e.target.value); if (participante && e.target.value !== participante) setTo(participante); }}>
             {pessoas.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
               </option>
             ))}
           </SelectField>
-          <SelectField rotulo={t.acerto.quemRecebe} value={to} onChange={(e) => setTo(e.target.value)}>
+          <SelectField rotulo={t.acerto.quemRecebe} value={to} onChange={(e) => { setTo(e.target.value); if (participante && e.target.value !== participante) setFrom(participante); }}>
             {pessoas.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -105,7 +116,7 @@ export function SettleSheet({
             </SelectField>
             <Field rotulo={t.despesa.data} type="date" value={date} max="2100-12-31" onChange={(e) => setDate(e.target.value)} />
           </div>
-        </div>
+        </div>}
         <Button type="submit" largo ocupado={pay.isPending} disabled={!amount || !from || !to || from === to || !date}>
           {t.acerto.registrar}
         </Button>

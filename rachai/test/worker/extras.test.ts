@@ -152,10 +152,17 @@ describe("totais do grupo", () => {
     expect(res.status).toBe(200);
     const brl = res.body.currencies.find((c: any) => c.currency === "BRL");
     expect(brl.totalMinor).toBe(3 * 200000 + 9001);
+    expect(brl.byDay.reduce((sum: number, d: any) => sum + d.amountMinor, 0)).toBe(brl.totalMinor);
+    const date = brl.byDay.find((d: any) => d.date.startsWith("2030-10")).date;
+    const filtered = await call("GET", "/api/expenses?groupId=" + casa + "&date=" + date, { cookie: bia.cookie });
+    expect(filtered.body.expenses.map((e: any) => e.date)).toEqual([date]);
     expect(brl.byMonth.map((m: any) => m.month)).toEqual(["2026-11", "2030-10", "2030-11", "2030-12"]);
     expect(brl.byCategory[0]).toEqual({ categoryId: "geral", amountMinor: 609001 });
     const somaDevido = brl.byPerson.reduce((s: number, p: any) => s + p.owedMinor, 0);
     expect(somaDevido).toBe(brl.totalMinor);
+    const somaDiaPessoa = brl.byDayPerson.reduce((s: number, d: any) => s + d.amountMinor, 0);
+    expect(somaDiaPessoa).toBe(brl.totalMinor);
+    expect(brl.byDayPerson.find((d: any) => d.date === "2026-11-30" && d.userId === bia.id)?.amountMinor).toBe(9001);
     expect((await call("GET", "/api/groups/" + casa + "/totals", { cookie: duda.cookie })).status).toBe(404);
   });
 });

@@ -141,6 +141,35 @@ describe("comentários e atividade", () => {
     expect((await call("GET", "/api/activity", { cookie: bia.cookie })).body.unread).toBe(0);
   });
 
+  it("marca leitura por item, por despesa e por grupo sem apagar outras não lidas", async () => {
+    await call("POST", "/api/activity/read", { cookie: bia.cookie });
+    const d1 = (await call("POST", "/api/expenses", {
+      cookie: ale.cookie,
+      body: { guid: guid(), groupId: viagem, description: "Café", costMinor: 1000, currencyCode: "BRL", date: HOJE, paid: { [ale.id]: 1000 }, split: { type: "equal", userIds: [ale.id, bia.id] } },
+    })).body.expense.id;
+    const d2 = (await call("POST", "/api/expenses", {
+      cookie: ale.cookie,
+      body: { guid: guid(), groupId: viagem, description: "Almoço", costMinor: 2000, currencyCode: "BRL", date: HOJE, paid: { [ale.id]: 2000 }, split: { type: "equal", userIds: [ale.id, bia.id] } },
+    })).body.expense.id;
+    const g2 = (await call("POST", "/api/groups", { cookie: ale.cookie, body: { name: "Churrasco", groupType: "event", memberIds: [bia.id] } })).body.group.id;
+
+    let feed = (await call("GET", "/api/activity", { cookie: bia.cookie })).body;
+    expect(feed.unread).toBe(3);
+
+    const itemAlmoço = feed.items.find((i: any) => i.expenseId === d2);
+    await call("POST", "/api/activity/read", { cookie: bia.cookie, body: { id: itemAlmoço.id } });
+    feed = (await call("GET", "/api/activity", { cookie: bia.cookie })).body;
+    expect(feed.unread).toBe(2);
+
+    await call("POST", "/api/activity/read", { cookie: bia.cookie, body: { expenseId: d1 } });
+    feed = (await call("GET", "/api/activity", { cookie: bia.cookie })).body;
+    expect(feed.unread).toBe(1);
+
+    await call("POST", "/api/activity/read", { cookie: bia.cookie, body: { groupId: g2 } });
+    feed = (await call("GET", "/api/activity", { cookie: bia.cookie })).body;
+    expect(feed.unread).toBe(0);
+  });
+
   it("comentar, listar e apagar só o próprio", async () => {
     const vazio = await call("POST", "/api/expenses/" + expenseId + "/comments", { cookie: bia.cookie, body: { body: "   " } });
     expect(vazio.status).toBe(400);

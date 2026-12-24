@@ -1,4 +1,5 @@
 import { ArrowLeft, MessageCircle, Pencil, Trash2 } from "lucide-react";
+import { useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { categoryOf } from "../../shared/categories";
 import { whatsappShareLink } from "../../shared/invite-text";
@@ -7,7 +8,7 @@ import type { Me } from "../../shared/schemas";
 import { expenseShareText } from "../../shared/whatsapp";
 import { mensagemDe } from "../api";
 import { dataLonga, instante } from "../format";
-import { useExpense, useExpenseDeletion, useGroups } from "../queries";
+import { useActivity, useExpense, useExpenseDeletion, useGroups, useMarkActivityRead } from "../queries";
 import { t } from "../strings";
 import { Avatar, EmptyState, Loading, useToast } from "../ui/bits";
 import { Button, classeBotao, IconButton } from "../ui/Button";
@@ -21,7 +22,14 @@ export function ExpensePage({ me }: { me: Me }) {
   const query = useExpense(id);
   const groups = useGroups();
   const deletion = useExpenseDeletion(id);
+  const activity = useActivity();
+  const marcar = useMarkActivityRead();
   const avisar = useToast();
+  const temNaoLida = Boolean(id && activity.data?.items.some((i) => !i.read && i.expenseId === id));
+
+  useEffect(() => {
+    if (temNaoLida && !marcar.isPending) marcar.mutate({ expenseId: id });
+  }, [temNaoLida, id]);
 
   if (query.isPending) return <Loading />;
   if (query.isError) {
@@ -35,7 +43,7 @@ export function ExpensePage({ me }: { me: Me }) {
   const { expense: e, people } = query.data;
   const nomes = new Map(people.map((p) => [p.id, p]));
   const nome = (uid: string) => (uid === me.id ? t.despesa.voce : (nomes.get(uid)?.name ?? "?"));
-  const grupo = e.groupId ? (groups.data?.groups.find((g) => g.id === e.groupId) ?? groups.data?.deleted.find((g) => g.id === e.groupId)) : null;
+  const grupo = e.groupId ? (groups.data?.groups.find((g) => g.id === e.groupId) ?? groups.data?.deleted.find((g) => g.id === e.groupId) ?? groups.data?.observing?.find((g) => g.id === e.groupId)) : null;
   const dinheiro = (n: number) => formatMoney(n, e.currencyCode);
   const erro = (err: unknown) => avisar(mensagemDe(err), { erro: true });
 

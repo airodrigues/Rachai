@@ -1,3 +1,5 @@
+import { adminRoutes } from "./routes/admin";
+import { avatarRoutes } from "./routes/avatars";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { sameOriginWrites } from "./auth/middleware";
@@ -16,6 +18,7 @@ import { inviteRoutes } from "./routes/invites";
 import { meRoutes } from "./routes/me";
 import { peopleRoutes } from "./routes/people";
 import { pushRoutes } from "./routes/push";
+import { passkeyRoutes } from "./routes/passkeys";
 import { setupRoutes } from "./routes/setup";
 
 const api = new Hono<AppEnv>();
@@ -34,7 +37,10 @@ api.get("/health", async (c) => {
 });
 
 api.route("/setup", setupRoutes);
+api.route("/admin", adminRoutes);
 api.route("/auth", authRoutes);
+api.route("/passkeys", passkeyRoutes);
+api.route("/avatars", avatarRoutes);
 api.route("/me", meRoutes);
 api.route("/people", peopleRoutes);
 api.route("/invites", inviteRoutes);

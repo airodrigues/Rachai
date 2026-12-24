@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router";
 import { mensagemDe } from "./api";
 import { useMe } from "./queries";
 import { AccountPage } from "./routes/AccountPage";
+import { AdminRecoveryPage } from "./routes/AdminRecoveryPage";
 import { FriendsPage } from "./routes/FriendsPage";
 import { InvitePage } from "./routes/InvitePage";
 import { LoginPage } from "./routes/LoginPage";
@@ -35,15 +36,16 @@ export function App() {
 
   return (
     <Routes>
+      <Route path="/administrador" element={<AdminRecoveryPage />} />
       {/* o link de convite vale mesmo para quem já está logado em outra conta */}
-      <Route path="/convite/:token" element={<InvitePage />} />
+      <Route path="/convite/:token" element={<InvitePage signedIn={!!user} />} />
       {user ? (
         <Route element={<AppShell me={user} />}>
           <Route path="/amigos" element={<FriendsPage me={user} />} />
           <Route path="/amigos/:id" element={<FriendPage me={user} />} />
           <Route path="/grupos" element={<GroupsPage />} />
           <Route path="/grupos/:id" element={<GroupPage me={user} />} />
-          <Route path="/grupos/:id/totais" element={<TotalsPage />} />
+          <Route path="/grupos/:id/totais" element={<TotalsPage me={user} />} />
           <Route path="/despesas/nova" element={<ExpenseFormPage me={user} />} />
           <Route path="/despesas/:id" element={<ExpensePage me={user} />} />
           <Route path="/despesas/:id/editar" element={<ExpenseFormPage me={user} />} />
@@ -52,13 +54,14 @@ export function App() {
           <Route path="/ao-vivo/nova" element={<LiveNewPage me={user} />} />
           <Route path="/ao-vivo/:id" element={<LivePage me={user} />} />
           <Route path="/conta" element={<AccountPage me={user} />} />
-          <Route path="*" element={<Navigate to="/amigos" replace />} />
+          <Route path="*" element={<Navigate to="/grupos" replace />} />
         </Route>
       ) : (
         <>
           <Route path="/entrar" element={<LoginPage />} />
           {/* quem chega por link de grupo sem sessão entra e continua no mesmo endereço */}
           <Route path="/g/:code" element={<LoginPage />} />
+          <Route path="/grupos/:id" element={<LoginPage />} />
           <Route path="/ao-vivo/:id" element={<LoginPage />} />
           <Route path="/instalar" element={<SetupPage />} />
           <Route path="*" element={<Navigate to="/entrar" replace />} />

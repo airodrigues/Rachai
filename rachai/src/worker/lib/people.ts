@@ -28,13 +28,23 @@ export async function areFriends(db: Db, a: string, b: string): Promise<boolean>
   return rows.length > 0;
 }
 
-/** Cria a amizade se ainda não existir. */
+export function friendVisibility(me: string, other: string, hidden: boolean) {
+  return me < other ? { hiddenA: hidden } : { hiddenB: hidden };
+}
+
+/** Ao adicionar pelo celular, restaura só a lista de quem adicionou. */
 export async function ensureFriendship(db: Db, a: string, b: string): Promise<void> {
   if (a === b) return;
   await db
     .insert(friendships)
     .values({ id: newId(), ...orderedPair(a, b), createdAt: now() })
-    .onConflictDoNothing();
+    .onConflictDoUpdate({
+      target: [friendships.userA, friendships.userB],
+      set: friendVisibility(a, b, false),
+    });
 }
 
-export const friendOf = (userId: string) => or(eq(friendships.userA, userId), eq(friendships.userB, userId));
+export const friendOf = (userId: string) => or(
+  and(eq(friendships.userA, userId), eq(friendships.hiddenA, false)),
+  and(eq(friendships.userB, userId), eq(friendships.hiddenB, false)),
+);

@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { DEFAULT_CATEGORY, PAYMENT_CATEGORY } from "../../shared/categories";
 import { formatMoney } from "../../shared/money";
@@ -12,13 +12,13 @@ import {
 } from "../../shared/schemas";
 import { computeSplit, validatePaid, type SplitError } from "../../shared/split";
 import { requireUser } from "../auth/middleware";
-import { expenses, groups, shares, type ExpenseRow } from "../db/schema";
-import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
+import { expenses, groups, groupMembers, shares, type ExpenseRow } from "../db/schema";
+import { canAdminGroups, fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { newId, now, sha256Hex } from "../lib/ids";
 import { recordActivity } from "../lib/activity";
 import { pushCtx } from "../lib/push";
 import { todayInBrazil } from "../lib/recurrence";
-import { expensesWithShares, isMember, memberIds, pairBalances, peopleByIds } from "../lib/ledger";
+import { groupDebts, rowsOfGroup, expensesWithShares, isMember, memberIds, pairBalances, peopleByIds } from "../lib/ledger";
 import { areFriends } from "../lib/people";
 
 export const expenseRoutes = new Hono<AppEnv>();
@@ -54,16 +54,17 @@ function splitMessage(error: SplitError, diff: number | undefined, currency: str
  * Confere o contexto: em grupo, todos precisam ser membros; fora de grupo, quem
  * lança precisa participar e os demais precisam ser amigos dele.
  */
-export async function checkContext(c: Ctx, groupId: string | null, participantIds: string[]): Promise<void> {
+export async function checkContext(c: Ctx, groupId: string | null, participantIds: string[], payment = false) {
   const db = c.var.db;
   const me = c.var.user.id;
   if (groupId !== null) {
     const g = (await db.select().from(groups).where(eq(groups.id, groupId)).limit(1))[0];
-    if (!g || !(await isMember(db, groupId, me))) fail("not_found", "Grupo não encontrado.");
+    if (!g || (!canAdminGroups(c) && !(await isMember(db, groupId, me)))) fail("not_found", "Grupo não encontrado.");
     if (g.deletedAt !== null) fail("gone", "Este grupo foi excluído.");
+    if (g.closedAt !== null && !payment) fail("conflict", "Reabra a conta para alterar as despesas.");
     const members = new Set(await memberIds(db, groupId));
     if (!participantIds.every((id) => members.has(id))) fail("invalid", "Há alguém na despesa que não está no grupo.");
-    return;
+    return g;
   }
   if (!participantIds.includes(me)) fail("invalid", "Fora de grupo, você precisa fazer parte da despesa.");
   if (participantIds.length < 2) fail("invalid", "Uma despesa precisa de pelo menos duas pessoas.");
@@ -79,7 +80,9 @@ export async function loadVisible(c: Ctx, id: string): Promise<{ expense: Expens
   if (!e) fail("not_found", "Despesa não encontrada.");
   const shareRows = await db.select().from(shares).where(eq(shares.expenseId, id));
   const involved = shareRows.some((s) => s.userId === me);
-  if (!involved && !(e.groupId !== null && (await isMember(db, e.groupId, me)))) fail("not_found", "Despesa não encontrada.");
+  const visible = e.groupId === null ? involved :
+    (canAdminGroups(c) || await isMember(db, e.groupId, me)) && (!e.isPayment || c.var.user.isOwner || involved);
+  if (!visible) fail("not_found", "Despesa não encontrada.");
   return { expense: e, shareRows };
 }
 
@@ -98,7 +101,7 @@ export async function announce(
   const recipients = new Set([...shareRows.map((s) => s.userId), ...alsoNotify]);
   let groupName: string | undefined;
   if (e.groupId) {
-    for (const m of await memberIds(db, e.groupId)) recipients.add(m);
+    if (!e.isPayment) for (const m of await memberIds(db, e.groupId)) recipients.add(m);
     groupName = (await db.select({ name: groups.name }).from(groups).where(eq(groups.id, e.groupId)))[0]?.name;
   }
   await recordActivity(db, {
@@ -115,7 +118,8 @@ async function reply(c: Ctx, id: string) {
   const { expense, shareRows } = await loadVisible(c, id);
   const dto = (await expensesWithShares(c.var.db, [expense]))[0]!;
   const people = await peopleByIds(c.var.db, [...shareRows.map((s) => s.userId), expense.createdBy]);
-  return c.json({ expense: dto, people });
+  const observer = !!expense.groupId && c.var.user.isOwner && !(await isMember(c.var.db, expense.groupId, c.var.user.id));
+  return c.json({ expense: dto, people: observer ? people.map(p => ({ ...p, phone: null })) : people, observer });
 }
 
 /** Mesmo `guid` de novo é reenvio: devolve a despesa que já existe em vez de duplicar. */
@@ -124,6 +128,13 @@ async function existingByGuid(c: Ctx, guid: string): Promise<ExpenseRow | null> 
   if (!e) return null;
   if (e.createdBy !== c.var.user.id) fail("conflict", "Identificador de despesa já usado.");
   return e;
+}
+
+/** Despesas são coletivas. Acertos individuais ficam entre as partes e a administração. */
+export function visiblePayment(c: Ctx) {
+  if (c.var.user.isOwner) return undefined;
+  const mine = c.var.db.select({ id: shares.expenseId }).from(shares).where(eq(shares.userId, c.var.user.id));
+  return or(eq(expenses.isPayment, false), inArray(expenses.id, mine));
 }
 
 expenseRoutes.get("/", async (c) => {
@@ -135,9 +146,12 @@ expenseRoutes.get("/", async (c) => {
   const mine = db.select({ id: shares.expenseId }).from(shares).where(eq(shares.userId, me));
 
   let where;
+  let observer = false;
   if (groupId) {
-    if (!(await isMember(db, groupId, me))) fail("not_found", "Grupo não encontrado.");
-    where = eq(expenses.groupId, groupId);
+    observer = !(await isMember(db, groupId, me));
+    if (observer && !canAdminGroups(c)) fail("not_found", "Grupo não encontrado.");
+    const date = c.req.query("date");
+    where = and(eq(expenses.groupId, groupId), date ? eq(expenses.date, date) : undefined);
   } else if (friendId) {
     const theirs = db.select({ id: shares.expenseId }).from(shares).where(eq(shares.userId, friendId));
     where = and(inArray(expenses.id, mine), inArray(expenses.id, theirs));
@@ -145,11 +159,15 @@ expenseRoutes.get("/", async (c) => {
     where = inArray(expenses.id, mine);
   }
 
+  if (!groupId) {
+    const memberships = db.select({ id: groupMembers.groupId }).from(groupMembers).where(eq(groupMembers.userId, me));
+    where = and(where, or(isNull(expenses.groupId), inArray(expenses.groupId, memberships)));
+  }
   const rows = await db
     .select({ expense: expenses, groupDeletedAt: groups.deletedAt })
     .from(expenses)
     .leftJoin(groups, eq(groups.id, expenses.groupId))
-    .where(withDeleted ? where : and(where, isNull(expenses.deletedAt)))
+    .where(and(where, withDeleted ? undefined : isNull(expenses.deletedAt), visiblePayment(c)))
     .orderBy(desc(expenses.date), desc(expenses.createdAt))
     .limit(LIST_LIMIT);
 
@@ -162,6 +180,7 @@ expenseRoutes.get("/", async (c) => {
     for (const s of e.shares) ids.add(s.userId);
   }
   const body: ExpenseList = { expenses: list, people: await peopleByIds(db, ids), truncated: rows.length === LIST_LIMIT };
+  if (observer) body.people = body.people.map(p => ({ ...p, phone: null }));
   return c.json(body);
 });
 
@@ -295,9 +314,14 @@ expenseRoutes.put("/:id", async (c) => {
 
 async function setDeleted(c: Ctx, deleted: boolean) {
   const id = c.req.param("id") ?? "";
-  const { expense } = await loadVisible(c, id);
+  const { expense, shareRows } = await loadVisible(c, id);
   const t = now();
   if ((expense.deletedAt !== null) !== deleted) {
+    if (expense.groupId) {
+      // Enquanto o lançamento estava na lixeira, o grupo ou um participante pode ter sido removido.
+      const group = await checkContext(c, expense.groupId, shareRows.map((row) => row.userId), expense.isPayment);
+      if (group?.closedAt && (!deleted || expense.createdAt <= group.closedAt)) fail("conflict", "Reabra a conta para alterar este lançamento.");
+    }
     await c.var.db
       .update(expenses)
       .set({
@@ -328,10 +352,18 @@ paymentRoutes.post("/", async (c) => {
   if (body.fromUserId === body.toUserId) fail("invalid", "Quem paga e quem recebe precisam ser pessoas diferentes.");
 
   const groupId = body.groupId ?? null;
-  await checkContext(c, groupId, [body.fromUserId, body.toUserId]);
-
+  const g = await checkContext(c, groupId, [body.fromUserId, body.toUserId], true);
+  if (!c.var.user.isOwner && ![body.fromUserId, body.toUserId].includes(c.var.user.id)) {
+    fail("forbidden", "Você precisa participar do acerto.");
+  }
   const db = c.var.db;
-  const t = now();
+  if (g?.closedAt) {
+    const debts = groupDebts(await rowsOfGroup(db, g.id), g.simplifyByDefault);
+    if (!debts.some(d => d.from === body.fromUserId && d.to === body.toUserId && d.currency === body.currencyCode && d.amount >= body.amountMinor)) {
+      fail("conflict", "Este pagamento não corresponde ao saldo em aberto. Confira os acertos.");
+    }
+  }
+  const t = Math.max(now(), (g?.closedAt ?? 0) + 1);
   const id = newId();
   await db.batch([
     db.insert(expenses).values({
@@ -366,11 +398,8 @@ paymentRoutes.post("/settle-all", async (c) => {
   const body = await readBody(c, settleAllSchema);
   const db = c.var.db;
   const me = c.var.user.id;
-  const open = (await pairBalances(db, me)).filter((p) => p.otherId === body.friendId && p.amountMinor !== 0);
-  if (open.length === 0) fail("invalid", "Vocês já estão quites.");
-
-  // Marca do estado lido: se outra pessoa acertar ao mesmo tempo, as duas requisições viram
-  // o mesmo saldo e produzem o mesmo `guid`; a segunda esbarra no índice único e não grava.
+  // Leia a marca antes do saldo para não combinar um saldo antigo com a marca
+  // de um acerto que terminou enquanto a segunda requisição estava em andamento.
   const mine = db.select({ id: shares.expenseId }).from(shares).where(eq(shares.userId, me));
   const theirs = db.select({ id: shares.expenseId }).from(shares).where(eq(shares.userId, body.friendId));
   const latest = await db
@@ -378,17 +407,19 @@ paymentRoutes.post("/settle-all", async (c) => {
     .from(expenses)
     .where(and(inArray(expenses.id, mine), inArray(expenses.id, theirs)));
   const mark = `${latest[0]?.at ?? 0}:${latest[0]?.n ?? 0}`;
-  const pair = [me, body.friendId].sort().join(":");
+  const open = (await pairBalances(db, me)).filter((p) => p.otherId === body.friendId && p.amountMinor !== 0);
+  if (open.length === 0) fail("invalid", "Vocês já estão quites.");
 
   const t = now();
   let created = 0;
   for (const p of open) {
     const id = newId();
-    const guid = `acerto-${(await sha256Hex(`${pair}:${p.groupId ?? "-"}:${p.currency}:${p.amountMinor}:${mark}`)).slice(0, 48)}`;
     // saldo positivo: a outra pessoa me deve, então é ela quem paga
     const from = p.amountMinor > 0 ? p.otherId : me;
     const to = p.amountMinor > 0 ? me : p.otherId;
     const amount = Math.abs(p.amountMinor);
+    // O saldo tem sinais opostos para os dois usuários. A transferência é a mesma.
+    const guid = `acerto-${(await sha256Hex(`${from}:${to}:${p.groupId ?? "-"}:${p.currency}:${amount}:${mark}`)).slice(0, 48)}`;
     const already = (await db.select({ id: expenses.id }).from(expenses).where(eq(expenses.guid, guid)).limit(1))[0];
     if (already) continue;
     try {

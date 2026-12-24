@@ -1,5 +1,6 @@
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
+import { z } from "zod";
 import {
   commentSchema,
   type ActivityData,
@@ -8,14 +9,14 @@ import {
   type GroupInviteInfo,
 } from "../../shared/schemas";
 import { requireUser } from "../auth/middleware";
-import { activity, comments, friendships, groupMembers, groups, users } from "../db/schema";
+import { activity, comments, expenses, friendships, groupMembers, groups, users } from "../db/schema";
 import { recordActivity } from "../lib/activity";
 import { pushCtx } from "../lib/push";
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { newId, now } from "../lib/ids";
 import { memberIds } from "../lib/ledger";
 import { orderedPair } from "../lib/people";
-import { announce, loadVisible } from "./expenses";
+import { announce, loadVisible, visiblePayment } from "./expenses";
 
 export const collabRoutes = new Hono<AppEnv>();
 
@@ -74,17 +75,21 @@ collabRoutes.post("/group-invites/:code/join", requireUser, async (c) => {
 collabRoutes.get("/activity", requireUser, async (c) => {
   const db = c.var.db;
   const me = c.var.user.id;
+  const memberships = db.select({ id: groupMembers.groupId }).from(groupMembers).where(eq(groupMembers.userId, me));
+  const visible = and(eq(activity.userId, me),
+    or(isNull(activity.groupId), inArray(activity.groupId, memberships)),
+    or(isNull(activity.expenseId), inArray(activity.expenseId, db.select({ id: expenses.id }).from(expenses).where(visiblePayment(c)))));
   const rows = await db
     .select({ a: activity, actorName: users.name })
     .from(activity)
     .innerJoin(users, eq(users.id, activity.actorId))
-    .where(eq(activity.userId, me))
+    .where(visible)
     .orderBy(desc(activity.createdAt))
     .limit(100);
   const unread = await db
     .select({ n: sql<number>`count(*)` })
     .from(activity)
-    .where(and(eq(activity.userId, me), isNull(activity.readAt)));
+    .where(and(visible, isNull(activity.readAt)));
   const feed: ActivityFeed = {
     items: rows.map(({ a, actorName }) => {
       let data: ActivityData = {};
@@ -110,10 +115,37 @@ collabRoutes.get("/activity", requireUser, async (c) => {
 });
 
 collabRoutes.post("/activity/read", requireUser, async (c) => {
-  await c.var.db
-    .update(activity)
-    .set({ readAt: now() })
-    .where(and(eq(activity.userId, c.var.user.id), isNull(activity.readAt)));
+  const raw = (await c.req.text()).trim();
+  let filter: { id?: string; expenseId?: string; groupId?: string } = {};
+  if (raw) {
+    let parsedJson: unknown;
+    try {
+      parsedJson = JSON.parse(raw);
+    } catch {
+      fail("invalid", "Corpo da requisição inválido.");
+    }
+    const parsed = z
+      .object({
+        id: z.string().min(1).max(64).optional(),
+        expenseId: z.string().min(1).max(64).optional(),
+        groupId: z.string().min(1).max(64).optional(),
+      })
+      .strict()
+      .safeParse(parsedJson);
+    if (!parsed.success) fail("invalid", "Dados inválidos.");
+    filter = parsed.data;
+  }
+
+  const me = c.var.user.id;
+  const condition = filter.id
+    ? and(eq(activity.userId, me), eq(activity.id, filter.id), isNull(activity.readAt))
+    : filter.expenseId
+      ? and(eq(activity.userId, me), eq(activity.expenseId, filter.expenseId), isNull(activity.readAt))
+      : filter.groupId
+        ? and(eq(activity.userId, me), eq(activity.groupId, filter.groupId), isNull(activity.expenseId), isNull(activity.readAt))
+        : and(eq(activity.userId, me), isNull(activity.readAt));
+
+  await c.var.db.update(activity).set({ readAt: now() }).where(condition);
   return c.json({ ok: true });
 });
 

@@ -4,6 +4,8 @@ import { Link, useNavigate } from "react-router";
 import { GROUP_TYPES } from "../../shared/schemas";
 import { mensagemDe } from "../api";
 import { textoLiquido } from "../format";
+import { InstallCard } from "../instalar";
+import { PushCard } from "../push";
 import { useCreateGroup, useGroups, usePeople } from "../queries";
 import { t } from "../strings";
 import { AddPeopleSheet } from "../ui/AddPeopleSheet";
@@ -45,6 +47,9 @@ export function GroupsPage() {
           </Button>
         )}
       </header>
+
+      <InstallCard />
+      <PushCard />
 
       {groups.isPending ? (
         <Loading />
@@ -89,6 +94,23 @@ export function GroupsPage() {
             </ul>
           )}
 
+          {!!groups.data.observing?.length && <>
+            <h3 className="pagina__secao-titulo">Outros grupos · Administração</h3>
+            <ul className="caderneta">
+              {groups.data.observing.map(g => (
+                <li key={g.id}>
+                  <Link to={`/grupos/${g.id}`} className="caderneta__linha">
+                    <GroupIcon tipo={g.groupType} />
+                    <span className="caderneta__corpo">
+                      <span className="caderneta__titulo" style={{ display: "block" }}>{g.name}</span>
+                      <span className="caderneta__detalhe">{g.memberNames.join(", ")}</span>
+                    </span>
+                    <span className="pequeno texto-2">{g.deletedAt ? "Excluído" : "Administrar"}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>}
           {groups.data.deleted.length > 0 && (
             <>
               <h3 className="pagina__secao-titulo">{t.grupo.excluidos}</h3>

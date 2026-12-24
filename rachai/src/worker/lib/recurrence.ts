@@ -4,6 +4,7 @@ import { getDb } from "../db/client";
 import { expenses, groups, shares } from "../db/schema";
 import { recordActivity } from "./activity";
 import { newId, now } from "./ids";
+import { memberIds } from "./ledger";
 
 /** Hoje em Brasília, como AAAA-MM-DD: é o calendário de quem usa o app. */
 export function todayInBrazil(date = new Date()): string {
@@ -18,11 +19,12 @@ export function todayInBrazil(date = new Date()): string {
 export async function runRecurrences(env: Env, todayISO: string): Promise<number> {
   const db = getDb(env);
   const due = await db
-    .select({ e: expenses, groupDeletedAt: groups.deletedAt })
+    .select({ e: expenses, groupDeletedAt: groups.deletedAt, groupName: groups.name })
     .from(expenses)
     .leftJoin(groups, eq(groups.id, expenses.groupId))
     .where(
       and(
+        isNull(groups.closedAt),
         ne(expenses.repeatInterval, "never"),
         isNull(expenses.deletedAt),
         isNotNull(expenses.nextRepeatDate),
@@ -31,10 +33,14 @@ export async function runRecurrences(env: Env, todayISO: string): Promise<number
     );
 
   let created = 0;
-  for (const { e, groupDeletedAt } of due) {
+  for (const { e, groupDeletedAt, groupName } of due) {
     if (groupDeletedAt !== null || !e.nextRepeatDate) continue;
     const { dates, next } = dueOccurrences(e.nextRepeatDate, todayISO, e.repeatInterval, dayOf(e.date));
     const template = await db.select().from(shares).where(eq(shares.expenseId, e.id));
+    const recipients = new Set(template.map((s) => s.userId));
+    if (e.groupId) {
+      for (const m of await memberIds(db, e.groupId)) recipients.add(m);
+    }
 
     for (const date of dates) {
       const guid = `rec-${e.id}-${date}`;
@@ -68,10 +74,10 @@ export async function runRecurrences(env: Env, todayISO: string): Promise<number
       await recordActivity(db, {
         actorId: e.createdBy,
         kind: "expense_created",
-        recipients: template.map((s) => s.userId),
+        recipients,
         expenseId: id,
         groupId: e.groupId,
-        data: { description: e.description, costMinor: e.costMinor, currency: e.currencyCode },
+        data: { description: e.description, costMinor: e.costMinor, currency: e.currencyCode, ...(groupName ? { groupName } : {}) },
       }, { env });
       created++;
     }

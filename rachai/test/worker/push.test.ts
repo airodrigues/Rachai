@@ -164,6 +164,7 @@ describe("envio", () => {
     expect(init.method).toBe("POST");
     expect(headers["content-encoding"]).toBe("aes128gcm");
     expect(headers.ttl).toBe("86400");
+    expect(headers.urgency).toBe("high");
     expect(headers.authorization).toMatch(/^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=[\w-]{87}$/);
 
     // o token diz a quem se destina e quem envia
@@ -244,6 +245,39 @@ describe("envio", () => {
     expect(res.body.sent).toBe(1);
     expect(envios.map((e) => e.url)).toEqual([meu.sub.endpoint]);
     expect(JSON.parse(await decifrar(meu, envios[0]!.init.body as Uint8Array)).tag).toBe("teste");
+  });
+
+  it("notifica comentário, criação e fechamento de grupo para todos os envolvidos", async () => {
+    const doAle = await aparelho("https://fcm.googleapis.com/fcm/send/grupo-ale");
+    const daBia = await aparelho("https://fcm.googleapis.com/fcm/send/grupo-bia");
+    await call("POST", "/api/push/subscribe", { cookie: ale.cookie, body: doAle.sub });
+    await call("POST", "/api/push/subscribe", { cookie: bia.cookie, body: daBia.sub });
+
+    const g = await call("POST", "/api/groups", { cookie: ale.cookie, body: { name: "Praia", groupType: "trip", memberIds: [bia.id] } });
+    expect(g.status).toBe(200);
+    await vi.waitFor(() => expect(envios).toHaveLength(1));
+    expect(envios[0]!.url).toBe(daBia.sub.endpoint);
+
+    envios = [];
+    const exp = await call("POST", "/api/expenses", {
+      cookie: ale.cookie,
+      body: { ...despesa("guid-push-grupo"), groupId: g.body.group.id },
+    });
+    await vi.waitFor(() => expect(envios).toHaveLength(1));
+
+    envios = [];
+    await call("POST", `/api/expenses/${exp.body.expense.id}/comments`, { cookie: bia.cookie, body: { body: "Boa!" } });
+    await vi.waitFor(() => expect(envios).toHaveLength(1));
+    expect(envios[0]!.url).toBe(doAle.sub.endpoint);
+
+    envios = [];
+    const detail = (await call("GET", `/api/groups/${g.body.group.id}`, { cookie: ale.cookie })).body.group;
+    await call("POST", `/api/groups/${g.body.group.id}/closing`, {
+      cookie: ale.cookie,
+      body: { close: true, version: detail.version, debts: detail.debts },
+    });
+    await vi.waitFor(() => expect(envios).toHaveLength(2));
+    expect(envios.map((e) => e.url).sort()).toEqual([daBia.sub.endpoint, doAle.sub.endpoint].sort());
   });
 });
 

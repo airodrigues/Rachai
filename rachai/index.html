@@ -4,20 +4,22 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="A conta de todo mundo, rachada sem briga." />
-    <meta name="theme-color" content="#f3f5f7" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0e1424" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141311" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Rachaí" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
     <script>
-      // Tema aplicado antes dos estilos, para a tela não piscar. Na primeira vez é o claro;
-      // depois vale o que a pessoa escolheu ("auto" = seguir o aparelho, sem atributo).
+      // Tema e layout aplicados antes dos estilos, para a tela não piscar.
       var t = null;
+      var l = null;
       try {
         t = localStorage.getItem("rachai-tema");
+        l = localStorage.getItem("rachai-layout");
       } catch (e) {}
+      document.documentElement.dataset.layout = l === "pulso" ? "pulso" : "comanda";
       if (t !== "auto") document.documentElement.dataset.tema = t === "escuro" ? "escuro" : "claro";
     </script>
     <title>Rachaí</title>

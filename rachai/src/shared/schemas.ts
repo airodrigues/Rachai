@@ -16,6 +16,7 @@ export const nameSchema = z
   .pipe(z.string().min(1).max(60));
 
 export const passwordSchema = z.string().min(PASSWORD_MIN).max(200);
+export const pinSchema = z.string().regex(/^[0-9]{6}$/, "O PIN precisa ter exatamente 6 números.");
 
 export const currencyCodeSchema = z.string().refine((c) => currencyOf(c) !== undefined);
 
@@ -24,6 +25,16 @@ export const setupSchema = z.object({
   name: nameSchema,
   phone: z.string(),
   password: passwordSchema,
+});
+
+export const ownerRecoverySchema = z.object({
+  phone: z.string().max(32),
+  code: z.string().trim().regex(/^[a-f0-9]{32}$/i, "Confira o código de recuperação.").toLowerCase(),
+  password: pinSchema,
+});
+
+export const resetTestDataSchema = z.object({
+  confirm: z.literal("LIMPAR"),
 });
 
 export const loginSchema = z.object({
@@ -42,7 +53,8 @@ export const changePasswordSchema = z.object({
   /** Dispensada para quem ainda não tem senha (entrou pelo link de convite). */
   current: z.string().min(1).max(200).optional(),
   next: passwordSchema,
-});
+  pin: z.boolean().optional(),
+}).refine((body) => !body.pin || pinSchema.safeParse(body.next).success, "O PIN precisa ter exatamente 6 números.");
 
 export const addPersonSchema = z.object({
   name: nameSchema,
@@ -83,6 +95,8 @@ export type InviteInfo = {
   phoneMasked: string;
   kind: InviteKind;
   inviterName: string;
+  groupName: string | null;
+  trip: boolean;
 };
 
 export type InviteLink = {
@@ -163,6 +177,10 @@ export const commentSchema = z.object({
 export const settleAllSchema = z.object({ friendId: idSchema, date: dateSchema });
 
 export const addMemberSchema = z.object({ personId: idSchema });
+export const removeFriendSchema = z.object({ groupIds: z.array(idSchema).max(80).default([]) });
+export const personalInviteSchema = z.union([addMemberSchema.strict(), z.object({ name: nameSchema, phone: z.string().min(1) }).strict()]);
+export type PersonalInviteInput = z.input<typeof personalInviteSchema>;
+export type PersonalInvite = { person: Person; url: string; whatsappUrl: string; kind: "invite" | "member" };
 
 export const expenseInputSchema = z.object({
   guid: guidSchema,
@@ -237,8 +255,10 @@ export type GroupTotals = {
     currency: string;
     totalMinor: number;
     byCategory: { categoryId: string; amountMinor: number }[];
+    byDay: { date: string; amountMinor: number }[];
     byMonth: { month: string; amountMinor: number }[];
     byPerson: { userId: string; name: string; paidMinor: number; owedMinor: number }[];
+    byDayPerson: { date: string; userId: string; amountMinor: number }[];
   }[];
 };
 
@@ -267,13 +287,20 @@ export type DebtDto = Debt & { currency: string };
 export type GroupNotes = { text: string; version: number; updatedAt: number | null; updatedByName: string | null };
 
 export type GroupDetail = GroupSummary & {
+  closedAt: number | null;
+  canClose: boolean;
+  observer: boolean;
+  hasPending: boolean;
+  /** Há despesas ou acertos registrados, mesmo que os saldos estejam zerados. */
+  hasActivity: boolean;
+  pendingInviteIds: string[];
   simplifyByDefault: boolean;
   whatsappUrl: string | null;
   notes: GroupNotes;
   /** Código do link de convite do grupo, se houver um ativo. */
   inviteCode: string | null;
   defaultSplit: SplitInput | null;
-  members: (Person & { balances: Money[] })[];
+  members: (Person & { balances: Money[]; hasActivity: boolean })[];
   /** Quem deve a quem dentro do grupo. */
   debts: DebtDto[];
 };
@@ -283,6 +310,8 @@ export type FriendBalance = { person: Person; balances: Money[] };
 export type BalancesOverview = { friends: FriendBalance[]; totals: Money[] };
 
 export type FriendDetail = {
+  removed: boolean;
+  removableGroups: { id: string; name: string }[];
   person: Person;
   balances: Money[];
   /** O saldo aberto por contexto: fora de grupo (`groupId` nulo) e cada grupo em comum. */
@@ -300,6 +329,7 @@ export type ActivityKind =
   | "comment_added"
   | "group_created"
   | "group_joined"
+  | "group_closed"
   | "reminder";
 
 export type ActivityData = {

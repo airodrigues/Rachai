@@ -1,16 +1,17 @@
 import { useState, type FormEvent } from "react";
+import { ArrowRight, Luggage, Users } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router";
 import { PASSWORD_MIN } from "../../shared/schemas";
 import { mensagemDe } from "../api";
 import { useAcceptInvite, useInviteInfo } from "../queries";
 import { t } from "../strings";
-import { Loading } from "../ui/bits";
+import { ThemeToggle } from "../ui/ThemeToggle";
+import { Loading, Marca } from "../ui/bits";
 import { Button, classeBotao } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { EntryLayout } from "./EntryLayout";
 
-/** Quem recebeu o link pelo WhatsApp cria (ou troca) a senha aqui. */
-export function InvitePage() {
+export function InvitePage({ signedIn }: { signedIn: boolean }) {
   const { token = "" } = useParams();
   const info = useInviteInfo(token);
   const accept = useAcceptInvite(token);
@@ -47,22 +48,50 @@ export function InvitePage() {
       return;
     }
     setErro(null);
-    accept.mutate(password ? { password } : {}, { onSuccess: () => navigate("/amigos", { replace: true }) });
+    accept.mutate(password ? { password } : {}, { onSuccess: ({ groupId }) => navigate(groupId ? `/grupos/${groupId}` : "/amigos", { replace: true }) });
   }
 
+  if (!reset) {
+    const { name, groupName, inviterName, phoneMasked, trip } = info.data;
+    return (
+      <main className="boas-vindas">
+        <header><Marca /><ThemeToggle /></header>
+        <form onSubmit={enviar}>
+          <div className="boas-vindas__destino">
+            {trip ? <Luggage size={36} /> : <Users size={36} />}
+            <p>{inviterName} te convidou {groupName ? "para" : "para dividir despesas"}</p>
+            <h1>{groupName ?? "Rachaí"}</h1>
+          </div>
+          <h2>Oi, {name.split(" ")[0]}!</h2>
+          <p className="texto-2">Seu acesso já está pronto para o celular <span style={{ whiteSpace: "nowrap" }}>{phoneMasked}</span>.</p>
+          {accept.isError && <p role="alert" className="aviso">{mensagemDe(accept.error)}</p>}
+          {signedIn && groupName ? (
+            <>
+              <p>Já há uma conta aberta neste navegador. Abra o convite no celular da pessoa convidada ou saia da conta atual.</p>
+              <Link className={classeBotao({ largo: true })} to="/conta">Ver minha conta</Link>
+            </>
+          ) : (
+            <Button largo type="submit" ocupado={accept.isPending} icone={<ArrowRight />}>
+              {groupName ? trip ? "Entrar na viagem" : "Entrar no grupo" : "Entrar no Rachaí"}
+            </Button>
+          )}
+        </form>
+      </main>
+    );
+  }
   return (
     <EntryLayout>
       <form className="pilha pilha--folgada" onSubmit={enviar} noValidate>
         <div className="pilha">
-          <h1>{reset ? t.convite.redefinirTitulo : t.convite.ola(info.data.name.split(" ")[0] ?? info.data.name)}</h1>
-          <p className="texto-2">{reset ? t.convite.redefinirTexto : `${t.convite.chamou(info.data.inviterName)} ${t.convite.jaCadastrado}`}</p>
+          <h1>{t.convite.redefinirTitulo}</h1>
+          <p className="texto-2">{t.convite.redefinirTexto}</p>
         </div>
         {accept.isError && <p className="aviso" role="alert">{mensagemDe(accept.error)}</p>}
         <div className="pilha">
           <Field rotulo={t.convite.seuNumero} value={info.data.phoneMasked} readOnly tabIndex={-1} />
         </div>
         <Button type="submit" largo ocupado={accept.isPending}>
-          {reset ? t.convite.redefinirBotao : t.convite.botao}
+          {t.convite.redefinirBotao}
         </Button>
         <Field
           rotulo={t.convite.senhaOpcional}
@@ -73,6 +102,7 @@ export function InvitePage() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
+        {password && <p className="pequeno texto-2">Definir uma nova senha por este link encerra as sessões anteriores e desativa as chaves de acesso.</p>}
       </form>
     </EntryLayout>
   );

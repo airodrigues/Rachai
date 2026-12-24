@@ -53,6 +53,17 @@ export function PhoneField({
   );
 }
 
+/** Mantém zeros à esquerda e aceita o teclado numérico sem revelar o PIN. */
+export function PinField({ rotulo, valor, aoMudar, ...rest }: Base & {
+  valor: string; aoMudar: (value: string) => void;
+}) {
+  return (
+    <Field {...rest} rotulo={rotulo} type="password" autoComplete="new-password" inputMode="numeric"
+      minLength={6} maxLength={6} pattern="[0-9]{6}" required value={valor}
+      onChange={(e) => { if (/^[0-9]{0,6}$/.test(e.target.value)) aoMudar(e.target.value); }} />
+  );
+}
+
 export function SelectField({
   rotulo,
   ajuda,

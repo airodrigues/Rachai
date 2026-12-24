@@ -14,6 +14,7 @@ export default defineConfig({
           bindings: {
             TEST_MIGRATIONS: migrations,
             SETUP_TOKEN: "test-setup-token",
+            PASSKEY_ORIGIN: "https://rachai.test",
             PBKDF2_ITERS: "1000",
             // par de chaves só dos testes (gerado com scripts/vapid.mjs; não vale em lugar nenhum)
             VAPID_PUBLIC_KEY: "BA14uBtyLLvW96ehMxvJ_NHUafBNTlLeBBMt4Edr1Mc6sfFxnQp91Ojd3Cy3ZxDUlZYT6vOmLAsguZZQVXrdkQk",

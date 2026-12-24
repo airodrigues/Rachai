@@ -12,7 +12,7 @@ import {
 } from "../../shared/live";
 import { requireUser } from "../auth/middleware";
 import { expenses, friendships, groupMembers, groups, shares } from "../db/schema";
-import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
+import { canAdminGroups, fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { linkToken, newId, now } from "../lib/ids";
 import { isMember, memberIds, peopleByIds } from "../lib/ledger";
 import { areFriends, orderedPair } from "../lib/people";
@@ -27,7 +27,7 @@ export const liveStub = (env: Env, id: string) => env.LIVE.get(env.LIVE.idFromNa
 /** Carrega a sessão exigindo que quem pede seja participante. */
 export async function loadLive(c: Ctx, id: string): Promise<LiveState> {
   const state = await liveStub(c.env, id).getState();
-  if (!state || !state.participants.some((p) => p.id === c.var.user.id)) {
+  if (!state || (!state.participants.some((p) => p.id === c.var.user.id) && !(state.groupId && canAdminGroups(c) && state.creatorId === c.var.user.id))) {
     fail("not_found", "Divisão ao vivo não encontrada. Ela pode ter expirado.");
   }
   return state;
@@ -56,7 +56,7 @@ liveRoutes.post("/", async (c) => {
   let participantIds: string[];
   if (groupId) {
     const g = (await db.select().from(groups).where(eq(groups.id, groupId)).limit(1))[0];
-    if (!g || g.deletedAt !== null || !(await isMember(db, groupId, me.id))) fail("not_found", "Grupo não encontrado.");
+    if (!g || g.deletedAt !== null || (!canAdminGroups(c) && !(await isMember(db, groupId, me.id)))) fail("not_found", "Grupo não encontrado.");
     participantIds = await memberIds(db, groupId);
   } else {
     const friends = [...new Set(body.friendIds)].filter((id) => id !== me.id);
@@ -132,7 +132,7 @@ liveRoutes.post("/:id/people", async (c) => {
   if (state.groupId) {
     // a sessão dura até 24 horas: o grupo pode ter sido excluído, ou quem criou pode ter saído
     const g = (await db.select().from(groups).where(eq(groups.id, state.groupId)).limit(1))[0];
-    if (!g || g.deletedAt !== null || !(await isMember(db, state.groupId, c.var.user.id))) {
+    if (!g || g.deletedAt !== null || (!canAdminGroups(c) && !(await isMember(db, state.groupId, c.var.user.id)))) {
       fail("forbidden", "Você não está mais neste grupo.");
     }
   }

@@ -1,30 +1,51 @@
 import { Activity, CircleUserRound, HeartHandshake, UsersRound, type LucideIcon } from "lucide-react";
-import { NavLink, Outlet } from "react-router";
+import { useEffect } from "react";
+import { NavLink, Outlet, useMatch } from "react-router";
 import type { Me } from "../../shared/schemas";
+import { useLayout } from "../layout";
 import { useOutbox, useSemRede } from "../offline";
 import { usePushSync } from "../push";
-import { useActivity } from "../queries";
+import { BiometricOffer } from "../biometria";
+import { useActivity, useAvatars } from "../queries";
 import { t } from "../strings";
-import { Avatar, Marca } from "../ui/bits";
+import { Avatar, AvatarContext, Marca } from "../ui/bits";
 import { ThemeToggle } from "../ui/ThemeToggle";
 
 const AREAS: { to: string; rotulo: string; Icone: LucideIcon }[] = [
-  { to: "/amigos", rotulo: t.nav.amigos, Icone: HeartHandshake },
   { to: "/grupos", rotulo: t.nav.grupos, Icone: UsersRound },
+  { to: "/amigos", rotulo: t.nav.amigos, Icone: HeartHandshake },
   { to: "/atividade", rotulo: t.nav.atividade, Icone: Activity },
   { to: "/conta", rotulo: t.nav.conta, Icone: CircleUserRound },
 ];
 
 /** Casca do app logado: abas embaixo no celular, barra lateral a partir de 900 px. */
 export function AppShell({ me }: { me: Me }) {
+  const avatars = useAvatars(me.id);
+  const [layout] = useLayout();
+  const noGrupo = useMatch("/grupos/:id");
+  const nosTotais = useMatch("/grupos/:id/totais");
+  const telaLimpa = Boolean(noGrupo || (nosTotais && layout === "comanda"));
   const naoLidas = useActivity().data?.unread ?? 0;
   const pendentes = useOutbox();
   const semRede = useSemRede();
   usePushSync(me.id);
+  useEffect(() => {
+    try {
+      const nav = navigator as Navigator & {
+        setAppBadge?: (n?: number) => Promise<void>;
+        clearAppBadge?: () => Promise<void>;
+      };
+      if (naoLidas > 0) void nav.setAppBadge?.(naoLidas).catch(() => undefined);
+      else void nav.clearAppBadge?.().catch(() => undefined);
+    } catch {
+      /* navegador sem App Badging API */
+    }
+  }, [naoLidas]);
   const marca = (to: string) =>
     to === "/atividade" && naoLidas > 0 ? <span className="ponto" role="img" aria-label={t.feed.naoLidas(naoLidas)} /> : null;
   return (
-    <div className="casca">
+    <AvatarContext.Provider value={avatars.data ?? {}}>
+    <div className={telaLimpa ? "casca casca--grupo" : "casca"}>
       <header className="barra-topo">
         <Marca />
         <div className="barra-topo__fim">
@@ -68,6 +89,7 @@ export function AppShell({ me }: { me: Me }) {
         </div>
       </main>
 
+      <BiometricOffer key={me.id} me={me} />
       <nav className="abas" aria-label="Principal">
         {AREAS.map(({ to, rotulo, Icone }) => (
           <NavLink key={to} to={to} className="abas__item">
@@ -80,5 +102,6 @@ export function AppShell({ me }: { me: Me }) {
         ))}
       </nav>
     </div>
+    </AvatarContext.Provider>
   );
 }

@@ -18,8 +18,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   try {
     res = await fetch(`/api${path}`, {
       method: init.method ?? (init.body === undefined ? "GET" : "POST"),
-      headers: init.body === undefined ? undefined : { "content-type": "application/json" },
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      headers: init.body === undefined || init.body instanceof Blob ? undefined : { "content-type": "application/json" },
+      body: init.body instanceof Blob ? init.body : JSON.stringify(init.body),
       credentials: "same-origin",
     });
   } catch {

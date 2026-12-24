@@ -29,6 +29,41 @@
       "when": 1796048240225,
       "tag": "0003_notificacoes",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797051824426,
+      "tag": "0004_convites_grupo",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797085721183,
+      "tag": "0005_remover_amigo",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797089029668,
+      "tag": "0006_biometria",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797089853210,
+      "tag": "0007_acertos_diretos",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797106355162,
+      "tag": "0008_pix_fechamento",
+      "breakpoints": true
     }
   ]
 }

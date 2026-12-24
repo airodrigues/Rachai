@@ -39,6 +39,8 @@ export function activitySentence(kind: ActivityKind, quem: string, data: Activit
       return FRASES_ATIVIDADE.group_created(quem, data.groupName ?? "");
     case "group_joined":
       return FRASES_ATIVIDADE.group_joined(data.personName ? firstName(data.personName) : quem, data.groupName ?? "");
+    case "group_closed":
+      return "Conta encerrada · Ver seus acertos";
     case "reminder":
       return FRASES_ATIVIDADE.reminder(quem);
   }
@@ -66,7 +68,7 @@ export function activityNote(fact: {
   const url = fact.expenseId
     ? `/despesas/${fact.expenseId}`
     : fact.groupId
-      ? `/grupos/${fact.groupId}`
+      ? `/grupos/${fact.groupId}` + (fact.kind === "group_closed" ? "?acertos=1" : "")
       : fact.kind === "reminder"
         ? `/amigos/${fact.actorId}`
         : "/atividade";

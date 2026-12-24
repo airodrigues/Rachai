@@ -1,4 +1,20 @@
 import { describe, expect, it } from "vitest";
+import { personalMessage, whatsappLink, wifiInviteUrl } from "../../src/shared/invite-text";
+
+describe("convites em Wi-Fi", () => {
+  it.each(["192.168.31.200", "10.10.4.2", "172.31.40.10"])("preserva porta e convite de %s", (ip) => {
+    const url = wifiInviteUrl(`http://${ip}:5186/convite/abc123`, "teste.local");
+    expect(url).toBe("http://teste.local:5186/convite/abc123");
+    const message = personalMessage("Bia", "Churrasco", url, true);
+    const share = new URL(whatsappLink("+5511999990000", message));
+    expect(share.searchParams.get("text")?.split("\n\n").at(-1)).toBe(url);
+  });
+
+  it.each(["https://rachai.example/convite/abc", "http://127.0.0.1:5186/g/abc",
+    "http://192.168.0.1.example/g/abc", "https://192.168.31.200/g/abc", "http://172.32.2.2/g/abc"])(
+    "mantém o endereço original de %s", (url) => expect(wifiInviteUrl(url, "teste.local")).toBe(url),
+  );
+});
 import {
   createWhatsappGroupLink,
   expenseShareText,
