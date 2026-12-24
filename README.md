@@ -1,5 +1,9 @@
 # ![Rachaí](./.github/capa.jpg)
 
+<p align="center">
+  <a href="https://rachai.maonarodaweb.com.br/"><img src="./.github/botao.svg" alt="Entrar no Rachaí" width="168"></a><br><sub>Cadastro por convite.</sub>
+</p>
+
 Uma conta de restaurante, vários pedidos e uma dúvida no fim do jantar. Quanto cabe a cada pessoa? No Rachaí, o grupo pode montar a comanda ao vivo, registrar quem pagou e acompanhar os saldos entre amigos.
 
 **React · TypeScript · Hono · Cloudflare Workers · D1**
